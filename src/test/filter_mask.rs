@@ -1,5 +1,6 @@
 use crate::filter_mask::*;
 use bitvec::prelude::*;
+use std::assert_matches;
 
 fn mask_from_words(words: &[u64], len: usize) -> FilterMask {
     let mut bits = BitVec::<u64, Lsb0>::from_slice(words);
@@ -215,5 +216,5 @@ fn gather_words_clears_dirty_padding() {
     assert_eq!(words[1], (1u64 << 6) - 1);
     // A mask whose tail is already clean costs no copy.
     let clean = FilterMask::from_bool_slice(&[true; 70]);
-    assert!(matches!(clean.gather_words(), std::borrow::Cow::Borrowed(_)));
+    assert_matches!(clean.gather_words(), std::borrow::Cow::Borrowed(_));
 }

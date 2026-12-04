@@ -184,7 +184,7 @@ where
     F: Fn(Vec<R>, &K) -> M,
     M: PartialEq + std::fmt::Debug,
 {
-    let old_hook = std::panic::take_hook();
+    let _hook_guard = std::mem::DropGuard::new(std::panic::take_hook(), std::panic::set_hook);
     std::panic::set_hook(Box::new(|_| {}));
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         use vortex::array::expr::{root, select};
@@ -221,7 +221,6 @@ where
         assert_eq!(got, *truth, "vortex reduce");
         ms
     }));
-    std::panic::set_hook(old_hook);
     result.ok()
 }
 
@@ -465,18 +464,19 @@ where
 
 /// Current-thread tokio runtime, shared across the dataset benches.
 pub fn ds_vortex_rt() -> &'static tokio::runtime::Runtime {
-    static RT: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
-    RT.get_or_init(|| tokio::runtime::Builder::new_current_thread().build().unwrap())
+    static RT: std::sync::LazyLock<tokio::runtime::Runtime> =
+        std::sync::LazyLock::new(|| tokio::runtime::Builder::new_current_thread().build().unwrap());
+    &RT
 }
 
 /// Create the session inside `block_on` so vortex picks up the ambient
 /// tokio runtime (struct bench convention).
 fn ds_vortex_session() -> &'static vortex::session::VortexSession {
-    static SESSION: std::sync::OnceLock<vortex::session::VortexSession> = std::sync::OnceLock::new();
-    SESSION.get_or_init(|| {
+    static SESSION: std::sync::LazyLock<vortex::session::VortexSession> = std::sync::LazyLock::new(|| {
         use vortex::VortexSessionDefault as _;
         ds_vortex_rt().block_on(async { vortex::session::VortexSession::default() })
-    })
+    });
+    &SESSION
 }
 
 /// Vortex runner. Compact btrblocks files (serde_arrow->arrow->vortex), one
@@ -490,7 +490,7 @@ where
     if !crate::enabled("vortex") {
         return (CodecMetrics::default(), Vec::new());
     }
-    let old_hook = std::panic::take_hook();
+    let _hook_guard = std::mem::DropGuard::new(std::panic::take_hook(), std::panic::set_hook);
     std::panic::set_hook(Box::new(|_| {}));
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         use arrow_schema::FieldRef;
@@ -599,7 +599,6 @@ where
             blob,
         )
     }));
-    std::panic::set_hook(old_hook);
     match result {
         Ok((metrics, bytes)) => (metrics, bytes),
         Err(panic) => {

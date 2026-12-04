@@ -265,8 +265,8 @@ pub fn bench() {
             let decoded: serde_columnar_record::SerdeColumnarStore = from_bytes(&decompressed).unwrap();
             let count = decoded.data.len();
             let mut matches: usize = 0;
-            for i in 0..count {
-                if decoded.data[i].account_id == 2 {
+            for row in decoded.data.iter().take(count) {
+                if row.account_id == 2 {
                     matches += 1;
                 }
             }
@@ -278,8 +278,8 @@ pub fn bench() {
             let decoded: serde_columnar_record::SerdeColumnarStore = from_bytes(&decompressed).unwrap();
             let count = decoded.data.len();
             let mut matches: usize = 0;
-            for i in 0..count {
-                if decoded.data[i].color == 0 && decoded.data[i].score == 500.0 {
+            for row in decoded.data.iter().take(count) {
+                if row.color == 0 && row.score == 500.0 {
                     matches += 1;
                 }
             }

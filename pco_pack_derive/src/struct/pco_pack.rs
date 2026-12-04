@@ -153,6 +153,7 @@ pub fn generate(sg: &StructGen) -> proc_macro2::TokenStream {
     let chunk_size = sg.chunk_size.map(|v| quote! { const CHUNK_SIZE: usize = #v; });
 
     quote! {
+        #[automatically_derived]
         impl pco_pack::PcoPack for #name {
             #chunk_size
             type Reader = Reader;

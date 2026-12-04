@@ -2,6 +2,7 @@
 name = "pco_pack"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.100" # package-wide: benches use DropGuard; the lib itself needs only 1.94
 license = "MIT"
 description = "Zero-config columnar compression"
 keywords = ["compression", "columnar", "timeseries"]

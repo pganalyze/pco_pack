@@ -1,5 +1,6 @@
 use crate as pco_pack;
 use crate::PcoPack;
+use std::assert_matches;
 
 #[derive(Clone, Default, PcoPack, Debug, PartialEq)]
 #[pco_pack(float_round = 2)]
@@ -120,7 +121,7 @@ fn enum_float_round_filter() {
     let filter = serde_json::json!({"": {"start": 1, "end": 1}});
     let result = FloatEnum::filter_bytes(&bytes, filter.clone(), &[]).unwrap();
     assert_eq!(result.len(), 3);
-    assert!(matches!(result[0], FloatEnum::Value(_)));
-    assert!(matches!(result[1], FloatEnum::Value(_)));
-    assert!(matches!(result[2], FloatEnum::Value(_)));
+    assert_matches!(result[0], FloatEnum::Value(_));
+    assert_matches!(result[1], FloatEnum::Value(_));
+    assert_matches!(result[2], FloatEnum::Value(_));
 }
