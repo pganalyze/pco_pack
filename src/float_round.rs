@@ -5,6 +5,13 @@
 //! nested `Vec<T>`, tuples, `HashMap`/`BTreeMap` values, `Option<T>`,
 //! and `serde_json::Value`) are rounded to N decimal places during serialization.
 //! Floats handle rounding transparently via their own `PcoSerde` impls internally.
+//!
+//! A column containing values outside the scaled-i64 domain (NaN, infinities,
+//! or magnitudes beyond `i64::MAX / 10^N`) is stored as floats instead, with
+//! its representable values still rounded to N decimals (arithmetic in f64,
+//! so fallback and rounded chunks decode identically). The specials survive
+//! exactly; a rounded zero always comes back positive, since the i64 domain
+//! has no signed zero and the fallback collapses it to match.
 
 /// Maximum float_round decimal precision. Enforced at compile time by the derive macro
 /// (see `pco_pack_derive/src/lib.rs`). Values above this would risk overflow when scaling
