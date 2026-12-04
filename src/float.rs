@@ -45,7 +45,23 @@ impl PcoSerde for half::f16 {
             out.extend_from_slice(&body);
             Ok(out)
         } else {
-            // Store as native f16 via f64 compression
+            // Fallback rounding for columns the i64 path cannot hold: math in
+            // f64 to match its arithmetic, -0.0 collapsed to its signless zero.
+            let data: Vec<half::f16> = if float_round > 0 {
+                let scale = 10i64.pow(float_round) as f64;
+                data.into_iter()
+                    .map(|v| {
+                        let scaled = v.to_f64() * scale;
+                        if !scaled.is_finite() {
+                            return v;
+                        }
+                        let r = scaled.round() / scale;
+                        half::f16::from_f64(if r == 0.0 { 0.0 } else { r })
+                    })
+                    .collect()
+            } else {
+                data
+            };
             let (min, max) = bounds::fold_float_bounds(data.iter().map(|v| v.to_f64()))
                 .unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&data, &config)?;
@@ -268,6 +284,23 @@ impl PcoSerde for f32 {
             out.extend_from_slice(&body);
             Ok(out)
         } else {
+            // Fallback rounding for columns the i64 path cannot hold: math in
+            // f64 to match its arithmetic, -0.0 collapsed to its signless zero.
+            let data: Vec<f32> = if float_round > 0 {
+                let scale = 10i64.pow(float_round) as f64;
+                data.into_iter()
+                    .map(|v| {
+                        let scaled = v as f64 * scale;
+                        if !scaled.is_finite() {
+                            return v;
+                        }
+                        let r = scaled.round() / scale;
+                        (if r == 0.0 { 0.0 } else { r }) as f32
+                    })
+                    .collect()
+            } else {
+                data
+            };
             let (min, max) =
                 bounds::fold_float_bounds(data.iter().map(|v| *v as f64)).unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&data, &config)?;
@@ -481,7 +514,23 @@ impl PcoSerde for f64 {
             out.extend_from_slice(&body);
             Ok(out)
         } else {
-            // Store as native f64
+            // Fallback rounding for columns the i64 path cannot hold: math in
+            // f64 to match its arithmetic, -0.0 collapsed to its signless zero.
+            let data: Vec<f64> = if float_round > 0 {
+                let scale = 10i64.pow(float_round) as f64;
+                data.into_iter()
+                    .map(|v| {
+                        let scaled = v * scale;
+                        if !scaled.is_finite() {
+                            return v;
+                        }
+                        let r = scaled.round() / scale;
+                        if r == 0.0 { 0.0 } else { r }
+                    })
+                    .collect()
+            } else {
+                data
+            };
             let (min, max) =
                 bounds::fold_float_bounds(data.iter().copied()).unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&data, &config)?;
