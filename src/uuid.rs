@@ -23,9 +23,8 @@ impl PcoSerde for Uuid {
         if pos >= buf.len() || buf.is_empty() {
             return Ok(UuidReader { values: Arc::new([]) });
         }
-        let compressed = &buf[pos..];
-        let serialized = zstd::decode_all(std::io::Cursor::new(compressed))
-            .map_err(|e| anyhow::anyhow!("failed to decompress uuids: {}", e))?;
+        let serialized =
+            zstd_util::decompress_frame(src).map_err(|e| anyhow::anyhow!("failed to decompress uuids: {}", e))?;
         let uuids: Vec<Uuid> =
             rmp_serde::from_slice(&serialized).map_err(|e| anyhow::anyhow!("failed to deserialize uuids: {}", e))?;
         Ok(UuidReader { values: uuids.into() })

@@ -28,18 +28,16 @@ impl PcoSerde for bool {
         if pos >= buf.len() || buf[pos..].is_empty() {
             return Ok(BoolReader::default());
         }
-        if let Ok(msgpack_bytes) = zstd::decode_all(&buf[pos..])
-            && let Ok(values) = rmp_serde::from_slice::<Vec<bool>>(&msgpack_bytes)
-        {
-            src.set_position(buf.len() as u64);
+        if zstd_util::is_zstd_frame(&buf[pos..]) {
+            let msgpack_bytes = zstd_util::decompress_frame(src)?;
+            let values: Vec<bool> = rmp_serde::from_slice(&msgpack_bytes)
+                .map_err(|e| anyhow::anyhow!("Failed to deserialize bool column: {}", e))?;
             return Ok(BoolReader { values: values.into(), current_idx: 0 });
         }
         // Legacy Pcodec-compressed bool format for backwards compatibility
-        if let Ok(reader) = <BoolReader as FallbackReader>::read_fallback(&buf[pos..]) {
-            src.set_position(buf.len() as u64);
-            return Ok(reader);
-        }
-        anyhow::bail!("Failed to deserialize bool column")
+        let raw = pco_util::decompress::<u16>(src)
+            .map_err(|e| anyhow::anyhow!("Failed to deserialize bool column: {}", e))?;
+        Ok(BoolReader { values: raw.into_iter().map(|b| b != 0).collect::<Vec<bool>>().into(), current_idx: 0 })
     }
 
     fn reader_len(reader: &mut Self::Reader) -> anyhow::Result<usize> {
