@@ -32,6 +32,7 @@ mod typed_filter;
 mod uuid;
 mod vec;
 mod vec_number;
+pub(crate) mod zstd_util;
 
 pub use datetime::round_bounds_us;
 pub use filter_mask::FilterMask;
