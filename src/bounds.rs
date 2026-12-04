@@ -287,11 +287,20 @@ pub(crate) fn fold_float_bounds(data: impl IntoIterator<Item = f64>) -> Option<(
     })
 }
 
-/// Round `data` to `decimals` places for i64 storage, matching the
-/// float_round write path (clamp to the i64 domain).
-pub(crate) fn round_to_i64(data: impl IntoIterator<Item = f64>, decimals: u32) -> Vec<i64> {
+/// Round `data` to `decimals` places for i64 storage, or `None` when the
+/// column cannot live in the i64 domain: non-finite values have no i64
+/// image, and magnitudes past `i64::MAX / scale` saturate the cast. Writers
+/// fall back to raw float storage on `None`.
+pub(crate) fn round_to_i64(data: impl IntoIterator<Item = f64>, decimals: u32) -> Option<Vec<i64>> {
     let scale = 10i64.pow(decimals) as f64;
-    data.into_iter().map(|v| (v * scale).round().clamp(i64::MIN as f64, i64::MAX as f64) as i64).collect()
+    let limit = i64::MAX as f64;
+    data.into_iter()
+        .map(|v| {
+            let scaled = (v * scale).round();
+            // NaN and infinities fail the comparison too.
+            (scaled.abs() < limit).then_some(scaled as i64)
+        })
+        .collect()
 }
 
 impl BoundsKind {

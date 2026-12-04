@@ -29,10 +29,9 @@ impl PcoSerde for half::f16 {
 
     fn write(data: Vec<half::f16>, float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Vec<u8>> {
         let config = pco_util::config();
-        if float_round > 0 {
-            // Bounds fold the f64 values the blob will decode to, so filters
-            // consult them in the same domain filter_bulk compares against.
-            let rounded: Vec<i64> = bounds::round_to_i64(data.iter().map(|v| v.to_f64()), float_round);
+        let rounded =
+            (float_round > 0).then(|| bounds::round_to_i64(data.iter().map(|v| v.to_f64()), float_round)).flatten();
+        if let Some(rounded) = rounded {
             let (min, max) = bounds::fold_int_bounds(&rounded)
                 .map(|(min, max)| {
                     (float_round::unround_float(min, float_round), float_round::unround_float(max, float_round))
@@ -253,10 +252,9 @@ impl PcoSerde for f32 {
 
     fn write(data: Vec<f32>, float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Vec<u8>> {
         let config = pco_util::config();
-        if float_round > 0 {
-            // Bounds fold the f64 values the blob will decode to, so filters
-            // consult them in the same domain filter_bulk compares against.
-            let rounded: Vec<i64> = bounds::round_to_i64(data.iter().map(|v| *v as f64), float_round);
+        let rounded =
+            (float_round > 0).then(|| bounds::round_to_i64(data.iter().map(|v| *v as f64), float_round)).flatten();
+        if let Some(rounded) = rounded {
             let (min, max) = bounds::fold_int_bounds(&rounded)
                 .map(|(min, max)| {
                     (float_round::unround_float(min, float_round), float_round::unround_float(max, float_round))
@@ -468,10 +466,8 @@ impl PcoSerde for f64 {
 
     fn write(data: Vec<f64>, float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Vec<u8>> {
         let config = pco_util::config();
-        if float_round > 0 {
-            // Bounds fold the f64 values the blob will decode to, so filters
-            // consult them in the same domain filter_bulk compares against.
-            let rounded: Vec<i64> = bounds::round_to_i64(data.iter().copied(), float_round);
+        let rounded = (float_round > 0).then(|| bounds::round_to_i64(data.iter().copied(), float_round)).flatten();
+        if let Some(rounded) = rounded {
             let (min, max) = bounds::fold_int_bounds(&rounded)
                 .map(|(min, max)| {
                     (float_round::unround_float(min, float_round), float_round::unround_float(max, float_round))
