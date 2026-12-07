@@ -199,6 +199,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for QueryStat {
         type Writer = Writer;
         type Reader = Reader;
@@ -498,6 +499,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for QueryStat {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -735,6 +737,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for QueryStat {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -1067,8 +1070,8 @@ const _: () = {
             for _ in 0..count {
                 results
                     .push(QueryStat {
-                        database_id: ::core::clone::Clone::clone(&reader.database_id),
-                        granularity: ::core::clone::Clone::clone(&reader.granularity),
+                        database_id: reader.database_id,
+                        granularity: reader.granularity,
                         collected_at: iter_collected_at.next().unwrap_or_default(),
                         fingerprint: iter_fingerprint.next().unwrap_or_default(),
                     });
@@ -1160,8 +1163,8 @@ const _: () = {
             for _ in 0..count {
                 results
                     .push(QueryStat {
-                        database_id: ::core::clone::Clone::clone(&reader.database_id),
-                        granularity: ::core::clone::Clone::clone(&reader.granularity),
+                        database_id: reader.database_id,
+                        granularity: reader.granularity,
                         collected_at: iter_collected_at.next().unwrap_or_default(),
                         fingerprint: iter_fingerprint.next().unwrap_or_default(),
                     });

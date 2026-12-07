@@ -109,6 +109,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for Outer {
         type Writer = Writer;
         type Reader = Reader;
@@ -339,6 +340,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for Outer {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -435,6 +437,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for Outer {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -1030,6 +1033,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for Inner {
         type Writer = Writer;
         type Reader = Reader;
@@ -1248,6 +1252,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for Inner {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -1344,6 +1349,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for Inner {
         type Reader = Reader;
         type Chunk = Chunk;

@@ -394,19 +394,20 @@ pub fn bench_pco_fallback<T: serde::Serialize>(data: &[T]) -> (f64, usize) {
 
 #[allow(dead_code)] // only some benches measure Vortex
 fn vortex_rt() -> &'static tokio::runtime::Runtime {
-    static RT: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
-    RT.get_or_init(|| tokio::runtime::Builder::new_current_thread().build().unwrap())
+    static RT: std::sync::LazyLock<tokio::runtime::Runtime> =
+        std::sync::LazyLock::new(|| tokio::runtime::Builder::new_current_thread().build().unwrap());
+    &RT
 }
 
 /// Build the session inside `block_on` so vortex picks up the ambient tokio
 /// runtime.
 #[allow(dead_code)]
 fn vortex_session() -> &'static vortex::session::VortexSession {
-    static SESSION: std::sync::OnceLock<vortex::session::VortexSession> = std::sync::OnceLock::new();
-    SESSION.get_or_init(|| {
+    static SESSION: std::sync::LazyLock<vortex::session::VortexSession> = std::sync::LazyLock::new(|| {
         use vortex::VortexSessionDefault as _;
         vortex_rt().block_on(async { vortex::session::VortexSession::default() })
-    })
+    });
+    &SESSION
 }
 
 /// Write one compact vortex file per column of `T`, verify a full
@@ -457,7 +458,7 @@ pub fn bench_vortex_map_mode<
     let session = vortex_session();
     // Unsupported types panic inside the pipeline; silence the hook so a
     // caught panic prints nothing.
-    let old_hook = std::panic::take_hook();
+    let _hook_guard = std::mem::DropGuard::new(std::panic::take_hook(), std::panic::set_hook);
     std::panic::set_hook(Box::new(|_| {}));
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // Schema: `from_type` for self-describing types, else `from_samples`;
@@ -508,7 +509,6 @@ pub fn bench_vortex_map_mode<
         assert_eq!(back.iter().map(|i| i.0.clone()).collect::<Vec<_>>(), data.to_vec(), "vortex roundtrip mismatch");
         Ok((ms, bytes.len()))
     }));
-    std::panic::set_hook(old_hook);
     match result {
         Ok(res) => res,
         Err(_) => Err("panic in the vortex pipeline (type unsupported?)".to_string()),

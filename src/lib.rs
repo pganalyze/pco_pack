@@ -64,6 +64,11 @@ mod test;
 /// Implemented by `#[derive(PcoPack)]`. Before serialization: sort by `timestamp`
 /// field (if configured), group by `index` fields, then split each group into
 /// chunks of at most `CHUNK_SIZE` rows.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `PcoPack`",
+    label = "packed row type needed here",
+    note = "add `#[derive(pco_pack::PcoPack)]` to `{Self}`"
+)]
 pub trait PcoPack: PcoFilter + Sized {
     /// Maximum rows per chunk. Larger chunks improve compression but use more memory
     /// during columnar conversion.
@@ -176,6 +181,11 @@ pub trait PcoPack: PcoFilter + Sized {
 }
 
 /// Adapter letting `for_each` closures return either `()` or `Result<()>`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a valid `for_each` closure return type",
+    label = "must be `()` or `Result<(), E>`",
+    note = "the closure may return `()` or `Result<(), E>` for any `E: Into<anyhow::Error>`"
+)]
 pub trait Output {
     fn lift(self) -> Result<()>;
 }
@@ -195,6 +205,11 @@ impl<E: Into<anyhow::Error>> Output for std::result::Result<(), E> {
 /// Per-row sink for [`PcoPack::for_each`]: either a `|row: R|` closure over fully
 /// hydrated rows, or a `fold!` projection that pops only its own columns. Wrapper
 /// crates (e.g. persistence layers) can take `C: Consumer<R>` and forward it unchanged.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be used as a `for_each` consumer",
+    label = "expected a row closure or a `fold!` consumer",
+    note = "closures need an annotated parameter, `|row: Sensor|` (see docs): argument types are not inferred through the generic `Consumer` bound"
+)]
 pub trait Consumer<R: PcoPack>: Sized {
     /// Field names this consumer reads. Empty (the default) requests nothing of its
     /// own, so the projection comes from `for_each`'s `fields` and the query.
@@ -329,6 +344,11 @@ pub(crate) fn gather_mask_copy<T: Copy + Default>(values: &[T], mask: &FilterMas
 }
 
 /// Basic columnar write and read for a single type.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be packed by pco_pack",
+    label = "not a supported column type",
+    note = "supported: numbers, bool, String, SmolStr, DateTime<Utc>, Timeline, Uuid, ByteBuf, serde_json::Value, Option<T>, Vec<T>, HashMap/BTreeMap, tuples, and structs/enums deriving `pco_pack::PcoPack` (see README \"Supported types\")"
+)]
 pub trait PcoSerde: Sized + Clone {
     type Writer: Default;
     type Reader: Clone;

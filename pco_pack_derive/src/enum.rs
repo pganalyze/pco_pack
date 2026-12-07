@@ -532,6 +532,7 @@ pub fn generate_enum_tokens(
                 #(#chunk_variant_fields)*
             }
 
+            #[automatically_derived]
             impl pco_pack::PcoSerde for #name {
                 type Writer = Writer;
                 type Reader = Reader;
@@ -634,6 +635,7 @@ pub fn generate_enum_tokens(
                 Ok(block)
             }
 
+            #[automatically_derived]
             impl pco_pack::PcoFilter for #name {
                 fn filter_bulk(
                     reader: &mut Self::Reader,
@@ -738,6 +740,7 @@ pub fn generate_enum_tokens(
                 }
             }
 
+            #[automatically_derived]
             impl pco_pack::PcoPack for #name {
                 #chunk_size_decl
 

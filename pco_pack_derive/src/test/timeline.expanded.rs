@@ -181,6 +181,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for TimeSeriesCompact {
         type Writer = Writer;
         type Reader = Reader;
@@ -531,6 +532,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for TimeSeriesCompact {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -706,6 +708,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for TimeSeriesCompact {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -1062,7 +1065,7 @@ const _: () = {
             for _ in 0..count {
                 results
                     .push(TimeSeriesCompact {
-                        database_id: ::core::clone::Clone::clone(&reader.database_id),
+                        database_id: reader.database_id,
                         collected_at: iter_collected_at.next().unwrap_or_default(),
                         value: iter_value.next().unwrap_or_default(),
                     });
@@ -1146,7 +1149,7 @@ const _: () = {
             for _ in 0..count {
                 results
                     .push(TimeSeriesCompact {
-                        database_id: ::core::clone::Clone::clone(&reader.database_id),
+                        database_id: reader.database_id,
                         collected_at: iter_collected_at.next().unwrap_or_default(),
                         value: iter_value.next().unwrap_or_default(),
                     });
