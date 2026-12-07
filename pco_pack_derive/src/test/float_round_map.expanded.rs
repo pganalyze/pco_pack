@@ -126,6 +126,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -212,6 +214,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -493,6 +497,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut result: Vec<Chunk> = Vec::new();
             for (_key, indices) in groups {
                 for group_indices in indices.chunks(MetricRecord::CHUNK_SIZE) {
@@ -1073,6 +1079,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -1162,6 +1170,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -1446,6 +1456,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut result: Vec<Chunk> = Vec::new();
             for (_key, indices) in groups {
                 for group_indices in indices.chunks(MapTupleRecord::CHUNK_SIZE) {
@@ -2038,6 +2050,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -2123,6 +2137,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -2404,6 +2420,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut result: Vec<Chunk> = Vec::new();
             for (_key, indices) in groups {
                 for group_indices in indices.chunks(OptionMapTupleRecord::CHUNK_SIZE) {
@@ -2992,6 +3010,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -3077,6 +3097,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (_key, indices) in groups {
                 let mut col_id: Vec<i64> = Vec::new();
@@ -3356,6 +3378,8 @@ const _: () = {
             for (i, _) in data.iter().enumerate() {
                 groups.entry(()).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut result: Vec<Chunk> = Vec::new();
             for (_key, indices) in groups {
                 for group_indices in indices.chunks(VecMapTupleRecord::CHUNK_SIZE) {

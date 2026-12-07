@@ -36,6 +36,9 @@ fn test_per_chunk_serialization_with_index() {
     let chunks = SensorReading::write(data.clone()).unwrap();
 
     assert_eq!(chunks.len(), 3);
+    // Chunk order must follow the index key, not HashMap iteration order, so
+    // two writes of the same data produce identical bytes across processes.
+    assert_eq!(chunks.iter().map(|c| c.sensor_id).collect::<Vec<_>>(), vec![1, 2, 3]);
 
     for chunk in &chunks {
         assert!(!SensorReading::to_bytes(std::slice::from_ref(chunk)).unwrap().is_empty());

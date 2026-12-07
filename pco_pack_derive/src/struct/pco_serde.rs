@@ -133,6 +133,12 @@ pub fn generate(sg: &StructGen) -> proc_macro2::TokenStream {
     let write_fn_body = quote! {
         let mut groups: pco_pack::ahash::HashMap<#group_key_type, Vec<usize>> = Default::default();
         #group_enum_loop
+        // HashMap iteration order varies per process, which would scatter
+        // records across the column blob differently on every run. Sorting by
+        // the grouping key fixes record order at the source; readers never
+        // relied on the previous order.
+        let mut groups: Vec<_> = groups.into_iter().collect();
+        groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
         #pco_serde_write_body
         let mut out = Vec::new();
         for rec in records {
