@@ -52,6 +52,15 @@ pub(crate) fn decompress<T: Default + Clone + Number>(src: &mut Cursor<&[u8]>) -
     Ok(all_values)
 }
 
+/// The number type stored in the first chunk of the pco stream at `pos`, or
+/// `None` when there is no parsable pco stream there or it terminates
+/// without values.
+pub(crate) fn peek_number_type(buf: &[u8], pos: usize) -> Option<NumberType> {
+    let remainder = buf.get(pos..)?;
+    let (file_decompressor, remainder) = FileDecompressor::new(remainder).ok()?;
+    file_decompressor.peek_number_type_or_termination(remainder).ok()?
+}
+
 /// Decompress numbers with type coercion support.
 /// Detects the actual stored type and coerces to the target float type.
 pub(crate) fn decompress_as<T: CoercibleNumber + Number>(src: &mut Cursor<&[u8]>) -> Result<Vec<T>> {

@@ -26,6 +26,7 @@ mod index;
 mod json_value;
 mod lazy_filter_test;
 mod lazy_msgpack_fallback;
+mod legacy_float_round;
 mod map;
 mod metadata_bounds;
 mod number;
