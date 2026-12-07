@@ -8,6 +8,10 @@ where
     type Writer = <T as VecPackable>::VecWriter;
     type Reader = <T as VecPackable>::VecReader;
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::vec(T::type_desc())
+    }
+
     // One allocation plus a contiguous copy when the elements are
     // shallow, so cheapness is inherited from the element type.
     const CHEAP_TO_CLONE: bool = T::CHEAP_TO_CLONE;

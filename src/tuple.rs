@@ -41,6 +41,10 @@ where
     type Writer = (T1::Writer, T2::Writer);
     type Reader = (T1::Reader, T2::Reader);
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Tuple(vec![T1::type_desc(), T2::type_desc()])
+    }
+
     const CHEAP_TO_CLONE: bool = T1::CHEAP_TO_CLONE && T2::CHEAP_TO_CLONE;
 
     const HAS_BOUNDS_HEADER: bool = T1::HAS_BOUNDS_HEADER;
@@ -188,6 +192,10 @@ where
 {
     type Writer = (T1::Writer, T2::Writer, T3::Writer);
     type Reader = (T1::Reader, T2::Reader, T3::Reader);
+
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Tuple(vec![T1::type_desc(), T2::type_desc(), T3::type_desc()])
+    }
 
     const CHEAP_TO_CLONE: bool = T1::CHEAP_TO_CLONE && T2::CHEAP_TO_CLONE && T3::CHEAP_TO_CLONE;
 
@@ -369,6 +377,10 @@ where
 {
     type Writer = (T1::Writer, T2::Writer, T3::Writer, T4::Writer);
     type Reader = (T1::Reader, T2::Reader, T3::Reader, T4::Reader);
+
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Tuple(vec![T1::type_desc(), T2::type_desc(), T3::type_desc(), T4::type_desc()])
+    }
 
     const CHEAP_TO_CLONE: bool = T1::CHEAP_TO_CLONE && T2::CHEAP_TO_CLONE && T3::CHEAP_TO_CLONE && T4::CHEAP_TO_CLONE;
 
@@ -601,6 +613,10 @@ where
 {
     type Writer = (T1::Writer, T2::Writer, T3::Writer, T4::Writer, T5::Writer);
     type Reader = (T1::Reader, T2::Reader, T3::Reader, T4::Reader, T5::Reader);
+
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Tuple(vec![T1::type_desc(), T2::type_desc(), T3::type_desc(), T4::type_desc(), T5::type_desc()])
+    }
 
     const CHEAP_TO_CLONE: bool =
         T1::CHEAP_TO_CLONE && T2::CHEAP_TO_CLONE && T3::CHEAP_TO_CLONE && T4::CHEAP_TO_CLONE && T5::CHEAP_TO_CLONE;
@@ -869,6 +885,17 @@ where
 {
     type Writer = (T1::Writer, T2::Writer, T3::Writer, T4::Writer, T5::Writer, T6::Writer);
     type Reader = (T1::Reader, T2::Reader, T3::Reader, T4::Reader, T5::Reader, T6::Reader);
+
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Tuple(vec![
+            T1::type_desc(),
+            T2::type_desc(),
+            T3::type_desc(),
+            T4::type_desc(),
+            T5::type_desc(),
+            T6::type_desc(),
+        ])
+    }
 
     const CHEAP_TO_CLONE: bool = T1::CHEAP_TO_CLONE
         && T2::CHEAP_TO_CLONE

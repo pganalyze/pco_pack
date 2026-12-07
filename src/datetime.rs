@@ -4,6 +4,10 @@ impl PcoSerde for chrono::DateTime<chrono::Utc> {
     type Writer = NumberWriter<i64>;
     type Reader = NumberReader<i64>;
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Time
+    }
+
     const HAS_BOUNDS_HEADER: bool = true;
 
     fn write(data: Vec<Self>, _float_round: u32, time_round: chrono::Duration) -> anyhow::Result<Vec<u8>> {

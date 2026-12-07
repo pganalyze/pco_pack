@@ -117,6 +117,16 @@ const _: () = {
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <i64 as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <HashMap<String, f64> as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "MetricRecord",
+                ::std::vec![
+                    pco_pack::TypeField::new("id", < i64 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("metrics", < HashMap <
+                    String, f64 > as pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,
@@ -1070,6 +1080,16 @@ const _: () = {
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <i64 as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <HashMap<String, (f64, i32)> as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "MapTupleRecord",
+                ::std::vec![
+                    pco_pack::TypeField::new("id", < i64 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("metrics", < HashMap <
+                    String, (f64, i32) > as pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,
@@ -2041,6 +2061,17 @@ const _: () = {
             && <Option<
                 HashMap<String, (f32, i32)>,
             > as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "OptionMapTupleRecord",
+                ::std::vec![
+                    pco_pack::TypeField::new("id", < i64 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("metrics", < Option <
+                    HashMap < String, (f32, i32) > > as pco_pack::PcoSerde >
+                    ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,
@@ -3001,6 +3032,16 @@ const _: () = {
             && <Vec<
                 HashMap<String, (half::f16, i32)>,
             > as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "VecMapTupleRecord",
+                ::std::vec![
+                    pco_pack::TypeField::new("id", < i64 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("batches", < Vec < HashMap <
+                    String, (half::f16, i32) > > as pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,

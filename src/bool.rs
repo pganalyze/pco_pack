@@ -16,6 +16,10 @@ impl PcoSerde for bool {
     type Writer = ();
     type Reader = BoolReader;
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Bool
+    }
+
     fn write(data: Vec<bool>, _float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Vec<u8>> {
         let mut raw_buffer = Vec::new();
         data.serialize(&mut rmp_serde::Serializer::new(&mut raw_buffer))?;

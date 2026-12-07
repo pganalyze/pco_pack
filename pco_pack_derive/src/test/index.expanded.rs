@@ -134,6 +134,18 @@ const _: () = {
         type Writer = Writer;
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <i64 as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "DeviceTelemetry",
+                ::std::vec![
+                    pco_pack::TypeField::new("device_id", < i64 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("temperature", < i64 as
+                    pco_pack::PcoSerde > ::type_desc()),
+                    pco_pack::TypeField::new("humidity", < i64 as pco_pack::PcoSerde >
+                    ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,

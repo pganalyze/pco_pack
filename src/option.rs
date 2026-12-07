@@ -53,6 +53,10 @@ where
     type Writer = ();
     type Reader = OptionReader<T>;
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::option(T::type_desc())
+    }
+
     const CHEAP_TO_CLONE: bool = T::CHEAP_TO_CLONE;
 
     /// The wrapper always prepends a header of its own (the inner's, hoisted

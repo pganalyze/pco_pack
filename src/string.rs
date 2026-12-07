@@ -3,7 +3,7 @@ use super::*;
 include!("lazy_msgpack.rs");
 
 // A String clone is a fresh heap allocation, so stage references.
-impl_lazy_msgpack!(StringReader; (); String; false);
+impl_lazy_msgpack!(StringReader; (); String; false; TypeDesc::Str);
 
 impl FallbackReader for StringReader {
     fn read_fallback(raw: &[u8]) -> anyhow::Result<Self>
@@ -109,7 +109,7 @@ impl PcoFilter for String {
 
 // SmolStr clones are memcpy or a short heap copy; owned staging
 // compresses measurably faster for it (taxi bench), so it stays cheap.
-impl_lazy_msgpack!(SmolStrReader; (); smol_str::SmolStr; true);
+impl_lazy_msgpack!(SmolStrReader; (); smol_str::SmolStr; true; TypeDesc::Str);
 
 impl FallbackReader for SmolStrReader {
     fn read_fallback(raw: &[u8]) -> anyhow::Result<Self>

@@ -289,6 +289,10 @@ impl PcoSerde for Timeline {
     type Writer = vec_number::VecNumberWriter<(i64, i64)>;
     type Reader = vec_number::VecNumberReader<(i64, i64)>;
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Timeline
+    }
+
     // One range vector per row, unbounded in length.
     const CHEAP_TO_CLONE: bool = false;
 

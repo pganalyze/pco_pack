@@ -114,6 +114,16 @@ const _: () = {
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <String as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <Inner as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "Outer",
+                ::std::vec![
+                    pco_pack::TypeField::new("name", < String as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("inner", < Inner as
+                    pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,
@@ -1041,6 +1051,16 @@ const _: () = {
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <i32 as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <String as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "Inner",
+                ::std::vec![
+                    pco_pack::TypeField::new("x", < i32 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("label", < String as
+                    pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,

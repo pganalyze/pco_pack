@@ -28,6 +28,7 @@ pub(crate) mod pco_util;
 mod string;
 mod timeline;
 mod tuple;
+mod type_desc;
 mod typed_filter;
 mod uuid;
 mod vec;
@@ -41,6 +42,7 @@ pub use number::{CoercibleNumber, NumberReader, NumberWriter, RangeCoercibleNumb
 pub use pco_pack_derive::PcoPack;
 pub use pco_pack_derive::fold;
 pub use timeline::{Resolution, Timeline};
+pub use type_desc::{TypeDesc, TypeField, TypeVariant};
 pub use typed_filter::{BoolFilter, F64Filter, I64Filter, StringFilter, TimeFilter, UuidFilter};
 
 // Re-exports for the derive macro, which generates code referencing these via `pco_pack::...`.
@@ -332,6 +334,10 @@ pub(crate) fn gather_mask_copy<T: Copy + Default>(values: &[T], mask: &FilterMas
 pub trait PcoSerde: Sized + Clone {
     type Writer: Default;
     type Reader: Clone;
+
+    /// A machine-readable description of this type's shape (see [`TypeDesc`]):
+    /// leaf impls name their storage domain, containers compose their parts.
+    fn type_desc() -> TypeDesc;
 
     fn write(data: Vec<Self>, float_round: u32, time_round: chrono::Duration) -> Result<Vec<u8>>;
 

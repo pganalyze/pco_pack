@@ -18,10 +18,14 @@ impl<T> Default for NumberReader<T> {
 }
 
 macro_rules! impl_pco_number {
-    ($t:ty, $filter_variant:ident, $bounds_kind:ident) => {
+    ($t:ty, $filter_variant:ident, $bounds_kind:ident, $bits:literal, $signed:literal) => {
         impl PcoSerde for $t {
             type Writer = NumberWriter<$t>;
             type Reader = NumberReader<$t>;
+
+            fn type_desc() -> TypeDesc {
+                TypeDesc::Int { bits: $bits, signed: $signed }
+            }
 
             const HAS_BOUNDS_HEADER: bool = true;
 
@@ -208,14 +212,14 @@ macro_rules! impl_pco_number {
     };
 }
 
-impl_pco_number!(u8, I64, U8);
-impl_pco_number!(u16, I64, U16);
-impl_pco_number!(u32, I64, U32);
-impl_pco_number!(u64, I64, U64);
-impl_pco_number!(i8, I64, I8);
-impl_pco_number!(i16, I64, I16);
-impl_pco_number!(i32, I64, I32);
-impl_pco_number!(i64, I64, I64);
+impl_pco_number!(u8, I64, U8, 8, false);
+impl_pco_number!(u16, I64, U16, 16, false);
+impl_pco_number!(u32, I64, U32, 32, false);
+impl_pco_number!(u64, I64, U64, 64, false);
+impl_pco_number!(i8, I64, I8, 8, true);
+impl_pco_number!(i16, I64, I16, 16, true);
+impl_pco_number!(i32, I64, I32, 32, true);
+impl_pco_number!(i64, I64, I64, 64, true);
 
 pub trait CoercibleNumber: Sized {
     fn coerce_from(filter: &Filter) -> Self;
