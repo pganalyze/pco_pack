@@ -124,6 +124,16 @@ const _: () = {
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <String as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <i64 as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "StringIndex",
+                ::std::vec![
+                    pco_pack::TypeField::new("device_id", < String as pco_pack::PcoSerde
+                    > ::type_desc()), pco_pack::TypeField::new("temperature", < i64 as
+                    pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,
@@ -982,6 +992,16 @@ const _: () = {
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <SmolStr as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <i64 as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "SmolStrIndex",
+                ::std::vec![
+                    pco_pack::TypeField::new("device_id", < SmolStr as pco_pack::PcoSerde
+                    > ::type_desc()), pco_pack::TypeField::new("temperature", < i64 as
+                    pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,

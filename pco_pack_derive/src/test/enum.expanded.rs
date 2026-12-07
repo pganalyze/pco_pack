@@ -140,6 +140,19 @@ const _: () = {
             && <f64 as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <String as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <State as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "Task",
+                ::std::vec![
+                    pco_pack::TypeField::new("id", < i64 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("value", < f64 as
+                    pco_pack::PcoSerde > ::type_desc()),
+                    pco_pack::TypeField::new("label", < String as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("state", < State as
+                    pco_pack::PcoSerde > ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,
@@ -1314,6 +1327,18 @@ const _: () = {
         type Writer = Writer;
         type Reader = Reader;
         const CHEAP_TO_CLONE: bool = <i32 as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::enum_desc(
+                "State",
+                ::std::vec![
+                    pco_pack::TypeVariant::new("Idle", 0i64,
+                    ::std::option::Option::None), pco_pack::TypeVariant::new("Running",
+                    1i64, ::std::option::Option::Some(< i32 as pco_pack::PcoSerde >
+                    ::type_desc())), pco_pack::TypeVariant::new("Paused", 2i64,
+                    ::std::option::Option::None)
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             float_round: u32,

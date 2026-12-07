@@ -209,7 +209,7 @@ pub(crate) mod helpers {
 /// - `$ty`: Type implementing PcoSerde; caller provides separate PcoFilter impl and FallbackReader impl
 #[allow(unused_macros)]
 macro_rules! impl_lazy_msgpack {
-    ($reader:ident; $writer_ty:ty; $ty:ty; $cheap_to_clone:expr) => {
+    ($reader:ident; $writer_ty:ty; $ty:ty; $cheap_to_clone:expr; $desc:expr) => {
         pub struct $reader {
             pub msgpack_bytes: std::sync::Arc<[u8]>,
             pub total_rows: usize,
@@ -257,6 +257,10 @@ macro_rules! impl_lazy_msgpack {
         impl super::PcoSerde for $ty {
             type Writer = $writer_ty;
             type Reader = $reader;
+
+            fn type_desc() -> super::TypeDesc {
+                $desc
+            }
 
             const CHEAP_TO_CLONE: bool = $cheap_to_clone;
 

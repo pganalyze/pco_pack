@@ -205,6 +205,20 @@ const _: () = {
         const CHEAP_TO_CLONE: bool = <i64 as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <i32 as pco_pack::PcoSerde>::CHEAP_TO_CLONE
             && <chrono::DateTime<chrono::Utc> as pco_pack::PcoSerde>::CHEAP_TO_CLONE;
+        fn type_desc() -> pco_pack::TypeDesc {
+            pco_pack::TypeDesc::struct_desc(
+                "QueryStat",
+                ::std::vec![
+                    pco_pack::TypeField::new("database_id", < i64 as pco_pack::PcoSerde >
+                    ::type_desc()), pco_pack::TypeField::new("granularity", < i32 as
+                    pco_pack::PcoSerde > ::type_desc()),
+                    pco_pack::TypeField::new("collected_at", < chrono::DateTime <
+                    chrono::Utc > as pco_pack::PcoSerde > ::type_desc()),
+                    pco_pack::TypeField::new("fingerprint", < i64 as pco_pack::PcoSerde >
+                    ::type_desc())
+                ],
+            )
+        }
         fn write(
             data: Vec<Self>,
             _float_round: u32,

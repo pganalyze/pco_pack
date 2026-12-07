@@ -97,6 +97,10 @@ where
     type Writer = MapWriter<K, V>;
     type Reader = MapReader<K, V>;
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::btree_map(K::type_desc(), V::type_desc())
+    }
+
     // Cloning a map rebuilds the tree node by node, not one memcpy like a Vec.
     const CHEAP_TO_CLONE: bool = false;
 
@@ -278,6 +282,10 @@ where
 {
     type Writer = MapWriter<K, V>;
     type Reader = MapReader<K, V>;
+
+    fn type_desc() -> TypeDesc {
+        TypeDesc::map(K::type_desc(), V::type_desc())
+    }
 
     const CHEAP_TO_CLONE: bool = false;
 

@@ -10,6 +10,10 @@ impl PcoSerde for Uuid {
     type Writer = ();
     type Reader = UuidReader;
 
+    fn type_desc() -> TypeDesc {
+        TypeDesc::Uuid
+    }
+
     fn write(data: Vec<Self>, _float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Vec<u8>> {
         let serialized = rmp_serde::to_vec(&data).map_err(|e| anyhow::anyhow!("failed to serialize uuids: {}", e))?;
         zstd::encode_all(serialized.as_slice(), 3).map_err(|e| anyhow::anyhow!("failed to compress uuids: {}", e))

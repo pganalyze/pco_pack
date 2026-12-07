@@ -141,6 +141,10 @@ impl super::PcoSerde for serde_json::Value {
     type Writer = ();
     type Reader = JsonValueReader;
 
+    fn type_desc() -> super::TypeDesc {
+        super::TypeDesc::Json
+    }
+
     // Deep tree clone: one allocation per node.
     const CHEAP_TO_CLONE: bool = false;
 

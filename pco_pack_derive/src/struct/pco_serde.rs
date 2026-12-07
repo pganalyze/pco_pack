@@ -26,6 +26,18 @@ pub fn generate(sg: &StructGen) -> proc_macro2::TokenStream {
 
     let col_vectors_push = sg.col_vectors_push();
     let cheap_to_clone = sg.cheap_to_clone_expr();
+    let struct_name_str = name.to_string();
+    // TypeField per field in declaration order, index and timestamp columns
+    // included even though their physical framing is uneven (see TypeDesc).
+    let type_desc_fields: Vec<proc_macro2::TokenStream> = sg
+        .field_infos
+        .iter()
+        .map(|f| {
+            let fname = f.ident.to_string();
+            let fty = &f.ty;
+            quote! { pco_pack::TypeField::new(#fname, <#fty as pco_pack::PcoSerde>::type_desc()) }
+        })
+        .collect();
 
     // Bind the staged row count right before each chunk build; wrapper_assigns turns
     // it into the chunk_size field. Index-only structs stage no rows and answer 1.
@@ -155,6 +167,9 @@ pub fn generate(sg: &StructGen) -> proc_macro2::TokenStream {
             type Writer = Writer;
             type Reader = Reader;
             const CHEAP_TO_CLONE: bool = #cheap_to_clone;
+            fn type_desc() -> pco_pack::TypeDesc {
+                pco_pack::TypeDesc::struct_desc(#struct_name_str, ::std::vec![#(#type_desc_fields),*])
+            }
             fn write(data: Vec<Self>, _float_round: u32, _time_round: pco_pack::chrono::Duration) -> pco_pack::anyhow::Result<Vec<u8>> {
                 #write_fn_body
             }

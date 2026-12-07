@@ -100,6 +100,21 @@ pub fn generate_enum_tokens(
     let payload_field_tys_tokens: Vec<proc_macro2::TokenStream> =
         variant_infos.iter().filter_map(|v| v.payload_ty.as_ref().map(|ty| quote!(#ty))).collect();
 
+    // TypeVariant per enum case: stored discriminant plus payload description.
+    let enum_name_str = name.to_string();
+    let type_desc_variants: Vec<proc_macro2::TokenStream> = variant_infos
+        .iter()
+        .map(|v| {
+            let vname = v.ident.to_string();
+            let disc = v.discriminant;
+            let payload = match &v.payload_ty {
+                Some(ty) => quote! { ::std::option::Option::Some(<#ty as pco_pack::PcoSerde>::type_desc()) },
+                None => quote! { ::std::option::Option::None },
+            };
+            quote! { pco_pack::TypeVariant::new(#vname, #disc, #payload) }
+        })
+        .collect();
+
     let struct_field_decls: proc_macro2::TokenStream = payload_field_ids
         .iter()
         .zip(payload_field_tys_tokens.iter())
@@ -537,6 +552,10 @@ pub fn generate_enum_tokens(
                 type Reader = Reader;
 
                 const CHEAP_TO_CLONE: bool = #cheap_to_clone;
+
+                fn type_desc() -> pco_pack::TypeDesc {
+                    pco_pack::TypeDesc::enum_desc(#enum_name_str, ::std::vec![#(#type_desc_variants),*])
+                }
 
                 fn write(data: Vec<Self>, float_round: u32, time_round: pco_pack::chrono::Duration) -> pco_pack::anyhow::Result<Vec<u8>> {
                     let chunk = pco_enum_chunk(data, float_round, time_round)?;

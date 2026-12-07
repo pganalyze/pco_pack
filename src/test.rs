@@ -46,6 +46,7 @@ mod timeline;
 mod timeline_edge_cases;
 mod timeline_merge;
 mod tuple;
+mod type_desc;
 mod typed_filter;
 mod uuid;
 mod vec_fallback;
