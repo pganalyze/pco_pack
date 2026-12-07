@@ -17,8 +17,17 @@ impl<T> Default for NumberReader<T> {
     }
 }
 
+// The serde half pairs with either the generic i64-domain filter impl or,
+// for u64, the hand-written unsigned-domain impl below.
 macro_rules! impl_pco_number {
     ($t:ty, $filter_variant:ident, $bounds_kind:ident, $bits:literal, $signed:literal) => {
+        impl_pco_serde_number!($t, $bounds_kind, $bits, $signed);
+        impl_pco_int_filter!($t, $filter_variant);
+    };
+}
+
+macro_rules! impl_pco_serde_number {
+    ($t:ty, $bounds_kind:ident, $bits:literal, $signed:literal) => {
         impl PcoSerde for $t {
             type Writer = NumberWriter<$t>;
             type Reader = NumberReader<$t>;
@@ -112,13 +121,18 @@ macro_rules! impl_pco_number {
                 bounds::int_bounds_excludes::<$t>(compressed, filter, bounds::BoundsKind::$bounds_kind)
             }
         }
+    };
+}
 
+macro_rules! impl_pco_int_filter {
+    ($t:ty, $filter_variant:ident) => {
         impl PcoFilter for $t {
             fn filter_bulk(
                 reader: &mut Self::Reader, _field: usize, filter: &Filter, matches: &mut FilterMask,
             ) -> Result<()> {
                 match filter {
-                    Filter::I64(_) | Filter::F64(_) => {
+                    // Int resolution never emits Filter::F64 (see bounds.rs).
+                    Filter::I64(_) => {
                         let tv = <$t as CoercibleNumber>::coerce_from(filter);
                         matches.build_with_and(&reader.values, |val| *val == tv)
                     }
@@ -142,6 +156,24 @@ macro_rules! impl_pco_number {
                             vals.iter().any(|v| (fval - v).abs() < f64::EPSILON)
                         })
                     }
+                    // The index dispatch admits the full numeric variant
+                    // set to every width, so unsigned targets resolve even
+                    // on signed columns: rows without an exact unsigned
+                    // image match nothing, hence the checked conversion.
+                    Filter::U64(target) => {
+                        let target = *target;
+                        matches
+                            .build_with_and(&reader.values, move |val| u64::try_from(*val).is_ok_and(|v| v == target))
+                    }
+                    Filter::RangeU64(range) => {
+                        let (start, end) = (*range.start(), *range.end());
+                        matches.build_with_and(&reader.values, move |val| {
+                            u64::try_from(*val).is_ok_and(|v| v >= start && v <= end)
+                        })
+                    }
+                    Filter::InclusionU64(values) => matches.build_with_and(&reader.values, move |val| {
+                        u64::try_from(*val).is_ok_and(|v| values.contains(&v))
+                    }),
                     _ => unreachable!("unsupported number filter: {filter:?}"),
                 }
                 Ok(())
@@ -170,6 +202,10 @@ macro_rules! impl_pco_number {
                         let fval = <$t as RangeCoercibleNumber>::to_f64_val(value);
                         values.iter().any(|v| (fval - v).abs() < f64::EPSILON)
                     }
+                    // Same unsigned-domain rule as the bulk arms.
+                    Filter::U64(target) => u64::try_from(*value).is_ok_and(|v| v == *target),
+                    Filter::RangeU64(range) => u64::try_from(*value).is_ok_and(|v| range.contains(&v)),
+                    Filter::InclusionU64(values) => u64::try_from(*value).is_ok_and(|v| values.contains(&v)),
                     _ => *value == <$t as CoercibleNumber>::coerce_from(filter),
                 }
             }
@@ -215,11 +251,208 @@ macro_rules! impl_pco_number {
 impl_pco_number!(u8, I64, U8, 8, false);
 impl_pco_number!(u16, I64, U16, 16, false);
 impl_pco_number!(u32, I64, U32, 32, false);
-impl_pco_number!(u64, I64, U64, 64, false);
+// u64 pairs with the unsigned-domain PcoFilter below, not the generic one.
+impl_pco_serde_number!(u64, U64, 64, false);
 impl_pco_number!(i8, I64, I8, 8, true);
 impl_pco_number!(i16, I64, I16, 16, true);
 impl_pco_number!(i32, I64, I32, 32, true);
 impl_pco_number!(i64, I64, I64, 64, true);
+
+/// A u64 row against an i64-domain range: rows above the end can never
+/// qualify (the end is `i64::MAX` at most), and remaining rows compare in
+/// their exact i64 image, so nothing wraps onto the upper half.
+fn u64_in_i64_range(value: u64, start: i64, end: i64) -> bool {
+    end >= 0 && value <= end as u64 && (value as i64) >= start
+}
+
+/// Float-range endpoints clamped into the u64 domain by truncation; an
+/// inverted pair or an end below the domain floor matches no rows.
+fn u64_in_float_range(value: u64, range: &RangeInclusive<f64>) -> bool {
+    (*range.end() as i64) >= 0 && value >= range.start().max(0.0) as u64 && value <= range.end().max(0.0) as u64
+}
+
+/// One endpoint of a JSON range against a u64 column: negatives clamp to
+/// the domain floor (no row sits below it), fractional values truncate as
+/// the i64 columns do, and values above `u64::MAX` are rejected rather
+/// than saturated onto the top row.
+fn u64_query_endpoint(value: &serde_json::Value, label: &str) -> anyhow::Result<u64> {
+    if let Some(v) = value.as_u64() {
+        return Ok(v);
+    }
+    if let Some(v) = value.as_i64() {
+        return Ok(v.max(0) as u64);
+    }
+    if let Some(v) = value.as_f64() {
+        anyhow::ensure!(v <= u64::MAX as f64, "{label} must be within the u64 range, got {v}");
+        return Ok(v.max(0.0) as u64);
+    }
+    anyhow::bail!("{label} must be a number, got {}", json_type_name(value));
+}
+
+/// Range endpoint for the below-domain fallback: numbers truncate toward
+/// zero into the i64 domain, non-numbers are rejected. Only the end's
+/// sign reaches the bulk guard, so saturation cannot distort the answer.
+fn i64_query_endpoint(value: &serde_json::Value, label: &str) -> anyhow::Result<i64> {
+    if let Some(v) = value.as_i64() {
+        return Ok(v);
+    }
+    if let Some(v) = value.as_u64() {
+        return Ok(v.min(i64::MAX as u64) as i64);
+    }
+    if let Some(v) = value.as_f64() {
+        return Ok(v as i64);
+    }
+    anyhow::bail!("{label} must be a number, got {}", json_type_name(value));
+}
+
+/// u64 filters run in the native unsigned domain. The i64-domain variants
+/// stay accepted for compatibility, but a negative target matches nothing
+/// rather than aliasing onto zero, and values above `i64::MAX` are only
+/// reachable through `Filter::U64`, `Filter::RangeU64`, and
+/// `Filter::InclusionU64`.
+impl PcoFilter for u64 {
+    fn filter_bulk(reader: &mut Self::Reader, _field: usize, filter: &Filter, matches: &mut FilterMask) -> Result<()> {
+        match filter {
+            Filter::U64(target) => {
+                let target = *target;
+                matches.build_with_and(&reader.values, move |val| *val == target)
+            }
+            Filter::RangeU64(range) => {
+                let (start, end) = (*range.start(), *range.end());
+                matches.build_with_and(&reader.values, move |val| *val >= start && *val <= end)
+            }
+            Filter::InclusionU64(values) => matches.build_with_and(&reader.values, |val| values.contains(val)),
+            Filter::I64(target) => {
+                // A negative target cannot name any u64 row; answer at call
+                // time so the row loop stays a branchless equality scan.
+                let Ok(target) = u64::try_from(*target) else {
+                    matches.fill(false);
+                    return Ok(());
+                };
+                matches.build_with_and(&reader.values, move |val| *val == target)
+            }
+            Filter::Range(range) => {
+                let (start, end) = (*range.start(), *range.end());
+                if end < 0 {
+                    matches.fill(false);
+                    return Ok(());
+                }
+                let end_u = end as u64;
+                matches.build_with_and(&reader.values, move |val| *val <= end_u && (*val as i64) >= start)
+            }
+            Filter::FloatRange(range) => {
+                // Same end rule as the integer-range arm: an end below
+                // the domain floor has no rows, not a clamped row-0 match.
+                if (*range.end() as i64) < 0 {
+                    matches.fill(false);
+                    return Ok(());
+                }
+                let start = range.start().max(0.0) as u64;
+                let end = range.end().max(0.0) as u64;
+                matches.build_with_and(&reader.values, move |val| *val >= start && *val <= end)
+            }
+            Filter::InclusionI64(values) => {
+                // With no negative targets a wrapped upper-half value (always
+                // negative as i64) can never hit, so the fast path drops the
+                // per-row domain guard entirely.
+                if values.iter().all(|t| *t >= 0) {
+                    matches.build_with_and(&reader.values, move |val| values.contains(&(*val as i64)))
+                } else {
+                    matches.build_with_and(&reader.values, move |val| {
+                        *val <= i64::MAX as u64 && values.contains(&(*val as i64))
+                    })
+                }
+            }
+            Filter::InclusionF64(values) => {
+                let vals = values.as_slice();
+                matches.build_with_and(&reader.values, move |val| {
+                    let fval = <u64 as RangeCoercibleNumber>::to_f64_val(val);
+                    vals.iter().any(|v| (fval - v).abs() < f64::EPSILON)
+                })
+            }
+            _ => unreachable!("unsupported number filter: {filter:?}"),
+        }
+        Ok(())
+    }
+
+    fn filter_nested(
+        _reader: &mut Self::Reader, _path: &[usize], _filter: &Filter, _matches: &mut FilterMask,
+    ) -> Result<()> {
+        unreachable!("filter_nested not supported for u64");
+    }
+
+    fn filter_match(value: &Self, filter: &Filter) -> bool {
+        match filter {
+            Filter::U64(target) => *value == *target,
+            Filter::RangeU64(range) => range.contains(value),
+            Filter::InclusionU64(values) => values.contains(value),
+            Filter::I64(target) => *target >= 0 && *value == *target as u64,
+            Filter::Range(range) => u64_in_i64_range(*value, *range.start(), *range.end()),
+            Filter::FloatRange(range) => u64_in_float_range(*value, range),
+            Filter::InclusionI64(values) => *value <= i64::MAX as u64 && values.contains(&(*value as i64)),
+            Filter::InclusionF64(values) => {
+                let fval = <u64 as RangeCoercibleNumber>::to_f64_val(value);
+                values.iter().any(|v| (fval - v).abs() < f64::EPSILON)
+            }
+            _ => unreachable!("unsupported number filter: {filter:?}"),
+        }
+    }
+
+    fn resolve_filter(path: &str, json: &serde_json::Value) -> anyhow::Result<ResolvedFilter> {
+        if !path.is_empty() {
+            return Err(::anyhow::anyhow!("Field '{}' is a numeric leaf and cannot contain nested path", path));
+        }
+        if let serde_json::Value::Object(obj) = json
+            && let (Some(start_val), Some(end_val)) = (obj.get("start"), obj.get("end"))
+        {
+            // Signed endpoints stay in the i64 domain so a range below
+            // zero matches nothing instead of clamping onto row zero.
+            // Fractional endpoints follow the same rule.
+            let filter = match (start_val.as_i64(), end_val.as_i64()) {
+                (Some(s), Some(e)) => Filter::Range(s..=e),
+                _ if end_val.as_f64().is_some_and(|e| (e as i64) < 0) => Filter::Range(
+                    i64_query_endpoint(start_val, "Range start")?..=i64_query_endpoint(end_val, "Range end")?,
+                ),
+                _ => Filter::RangeU64(
+                    u64_query_endpoint(start_val, "Range start")?..=u64_query_endpoint(end_val, "Range end")?,
+                ),
+            };
+            return Ok(ResolvedFilter { path: vec![0], filter });
+        }
+        if let serde_json::Value::Array(arr) = json {
+            let uints: Vec<u64> = arr.iter().filter_map(|v| v.as_u64()).collect();
+            if uints.len() == arr.len() {
+                let values = uints.into_iter().collect();
+                return Ok(ResolvedFilter { path: vec![0], filter: Filter::InclusionU64(values) });
+            }
+            let ints: Vec<i64> = arr.iter().filter_map(|v| v.as_i64()).collect();
+            if ints.len() == arr.len() {
+                let values = ints.into_iter().collect();
+                return Ok(ResolvedFilter { path: vec![0], filter: Filter::InclusionI64(values) });
+            }
+            let floats: Vec<f64> = arr.iter().filter_map(|v| v.as_f64()).collect();
+            if floats.len() == arr.len() {
+                return Ok(ResolvedFilter { path: vec![0], filter: Filter::InclusionF64(floats) });
+            }
+        }
+        if let Some(target) = json.as_u64() {
+            return Ok(ResolvedFilter { path: vec![0], filter: Filter::U64(target) });
+        }
+        // Negative targets stay in the i64 domain, where the bulk filter
+        // answers "no rows" instead of aliasing onto zero.
+        if let Some(target) = json.as_i64().filter(|v| *v < 0) {
+            return Ok(ResolvedFilter { path: vec![0], filter: Filter::I64(target) });
+        }
+        if let Some(target) = json.as_f64() {
+            if target < 0.0 {
+                return Ok(ResolvedFilter { path: vec![0], filter: Filter::I64(target as i64) });
+            }
+            anyhow::ensure!(target <= u64::MAX as f64, "value {target} is outside the u64 range");
+            return Ok(ResolvedFilter { path: vec![0], filter: Filter::U64(target as u64) });
+        }
+        Err(::anyhow::anyhow!("Expected numeric value, got {}", json_type_name(json)))
+    }
+}
 
 pub trait CoercibleNumber: Sized {
     fn coerce_from(filter: &Filter) -> Self;

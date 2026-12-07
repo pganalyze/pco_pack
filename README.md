@@ -184,7 +184,7 @@ PcoPack generates a typed filter struct that provides ergonomic construction whi
 
 The typed filter supports:
 - `new()` constructor for index and timestamp fields
-- Direct field accessors for simple data types (i64, f64, String, bool, Uuid, DateTime)
+- Direct field accessors for simple data types (i64, u64, f64, String, bool, Uuid, DateTime)
 - `Index` / `IndexMut` for complex nested fields (structs, maps, etc., stored as JSON)
 
 When a struct has a `timestamp` field, the filter struct also provides range helpers:

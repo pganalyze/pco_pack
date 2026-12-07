@@ -163,6 +163,15 @@ pub(crate) fn int_bounds_excludes<T: CoercibleNumber + RangeCoercibleNumber>(
             let tv = RangeCoercibleNumber::to_i64(&tv);
             tv < min || tv > max
         }
+        // Unsigned targets compared in i128 so an exact u64 prefix (all
+        // values at or below i64::MAX) excludes above-domain targets
+        // outright instead of trusting a cast. Parens around the casts keep
+        // `i128 <` from parsing as a const-generic argument list.
+        Filter::U64(target) => (*target as i128) < (min as i128) || (*target as i128) > (max as i128),
+        Filter::RangeU64(range) => (*range.end() as i128) < (min as i128) || (*range.start() as i128) > (max as i128),
+        Filter::InclusionU64(values) => {
+            values.iter().all(|v| (*v as i128) < (min as i128) || (*v as i128) > (max as i128))
+        }
         Filter::Range(range) => *range.end() < min || *range.start() > max,
         // Integer columns truncate float range endpoints before comparing.
         Filter::FloatRange(range) => {

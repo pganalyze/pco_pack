@@ -195,8 +195,9 @@ fn field_filter_type(ty: &Type) -> proc_macro2::TokenStream {
         Some("i32") | Some("u32") | Some("i16") | Some("u16") | Some("i8") | Some("u8") => {
             quote! { pco_pack::I64Filter }
         }
-        // For u64, also use I64Filter (the runtime filter handles numeric coercion).
-        Some("u64") => quote! { pco_pack::I64Filter },
+        // u64 has its own unsigned filter domain so queries above i64::MAX
+        // stay exact instead of wrapping or saturating.
+        Some("u64") => quote! { pco_pack::U64Filter },
         _ => {
             // Fallback: for unknown types, users must set via Index<&str> with JSON.
             // We still generate a typed field but use serde_json::Value as the filter type.

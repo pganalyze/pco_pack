@@ -35,6 +35,48 @@ impl I64Filter {
     }
 }
 
+/// The typed filter enum for u64 columns; reach for it, not [`I64Filter`],
+/// for any query against a u64 column. The i64 enum cannot name a value
+/// above `i64::MAX`, and its range and inclusion variants cannot compare
+/// against the upper half of the u64 domain.
+///
+/// A `u64` value addressing a signed column is the other case: it goes
+/// through `I64Filter`'s `TryFrom<u64>`, where refusing a value past
+/// `i64::MAX` is correct because that column cannot hold it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum U64Filter {
+    Equal(u64),
+    Inclusion(Vec<u64>),
+    Range { start: u64, end: u64 },
+}
+
+impl U64Filter {
+    /// Returns the value if this filter is an exact match.
+    pub fn exact(&self) -> Option<u64> {
+        match self {
+            U64Filter::Equal(v) => Some(*v),
+            _ => None,
+        }
+    }
+
+    /// Returns the list of values if this filter is an inclusion filter.
+    pub fn inclusion(&self) -> Option<Vec<u64>> {
+        match self {
+            U64Filter::Inclusion(v) => Some(v.clone()),
+            _ => None,
+        }
+    }
+
+    /// Returns the range if this filter is a range filter.
+    pub fn range(&self) -> Option<RangeInclusive<u64>> {
+        match self {
+            U64Filter::Range { start, end } => Some(*start..=*end),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum F64Filter {
@@ -256,9 +298,14 @@ impl From<i64> for I64Filter {
     }
 }
 
-impl From<u64> for I64Filter {
-    fn from(v: u64) -> Self {
-        I64Filter::Equal(v as i64)
+// The u64 conversions became fallible: a wrapped value past i64::MAX was
+// an empty result mislabeled as a query, so out-of-domain values are
+// refused and callers use U64Filter for the unsigned domain.
+impl TryFrom<u64> for I64Filter {
+    type Error = std::num::TryFromIntError;
+
+    fn try_from(v: u64) -> Result<Self, Self::Error> {
+        Ok(I64Filter::Equal(i64::try_from(v)?))
     }
 }
 
@@ -304,9 +351,12 @@ impl<const N: usize> From<[i64; N]> for I64Filter {
     }
 }
 
-impl<const N: usize> From<[u64; N]> for I64Filter {
-    fn from(arr: [u64; N]) -> Self {
-        I64Filter::Inclusion(arr.iter().map(|&v| v as i64).collect())
+impl<const N: usize> TryFrom<[u64; N]> for I64Filter {
+    type Error = std::num::TryFromIntError;
+
+    fn try_from(arr: [u64; N]) -> Result<Self, Self::Error> {
+        let values = arr.iter().map(|&v| i64::try_from(v)).collect::<Result<Vec<_>, _>>()?;
+        Ok(I64Filter::Inclusion(values))
     }
 }
 
@@ -358,15 +408,63 @@ impl<'a> From<&'a Vec<i64>> for I64Filter {
     }
 }
 
-impl From<Vec<u64>> for I64Filter {
-    fn from(v: Vec<u64>) -> Self {
-        I64Filter::Inclusion(v.into_iter().map(|x| x as i64).collect())
+impl TryFrom<Vec<u64>> for I64Filter {
+    type Error = std::num::TryFromIntError;
+
+    fn try_from(v: Vec<u64>) -> Result<Self, Self::Error> {
+        let values = v.into_iter().map(i64::try_from).collect::<Result<Vec<_>, _>>()?;
+        Ok(I64Filter::Inclusion(values))
     }
 }
 
-impl<'a> From<&'a Vec<u64>> for I64Filter {
+impl<'a> TryFrom<&'a Vec<u64>> for I64Filter {
+    type Error = std::num::TryFromIntError;
+
+    fn try_from(v: &'a Vec<u64>) -> Result<Self, Self::Error> {
+        let values = v.iter().map(|&x| i64::try_from(x)).collect::<Result<Vec<_>, _>>()?;
+        Ok(I64Filter::Inclusion(values))
+    }
+}
+
+impl From<u64> for U64Filter {
+    fn from(v: u64) -> Self {
+        U64Filter::Equal(v)
+    }
+}
+
+impl From<u32> for U64Filter {
+    fn from(v: u32) -> Self {
+        U64Filter::Equal(v as u64)
+    }
+}
+
+impl From<u16> for U64Filter {
+    fn from(v: u16) -> Self {
+        U64Filter::Equal(v as u64)
+    }
+}
+
+impl From<u8> for U64Filter {
+    fn from(v: u8) -> Self {
+        U64Filter::Equal(v as u64)
+    }
+}
+
+impl<const N: usize> From<[u64; N]> for U64Filter {
+    fn from(arr: [u64; N]) -> Self {
+        U64Filter::Inclusion(Vec::from(arr))
+    }
+}
+
+impl From<Vec<u64>> for U64Filter {
+    fn from(v: Vec<u64>) -> Self {
+        U64Filter::Inclusion(v)
+    }
+}
+
+impl<'a> From<&'a Vec<u64>> for U64Filter {
     fn from(v: &'a Vec<u64>) -> Self {
-        I64Filter::Inclusion(v.iter().map(|&x| x as i64).collect())
+        U64Filter::Inclusion(v.clone())
     }
 }
 

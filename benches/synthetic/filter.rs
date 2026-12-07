@@ -6,6 +6,10 @@ use serde_bytes::ByteBuf;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
+/// The u64_val column deliberately sits above i64::MAX, like a 64-bit hash;
+/// every query against it must travel through the unsigned filter domain.
+const UPPER64: u64 = 1 << 63;
+
 #[derive(Debug)]
 struct FilterRow {
     filter: String,
@@ -86,6 +90,31 @@ pub fn bench() {
     let u8_inclusion_query = json!({"u8_val": u8_inclusion_values});
     bench_filter(&mut rows, &bytes, "u8 inclusion (100 values, 1 match)", 1_000, |b| {
         AllTypes::filter_bytes(b, u8_inclusion_query.clone(), &[]).unwrap().len()
+    });
+
+    // u64 scenarios: the values live above i64::MAX, so these queries
+    // resolve to the unsigned Filter variants or, for negative targets, to
+    // the no-match path. The two no-match rows are also a performance gate:
+    // a guard that scans rows instead of deciding at call time shows up as
+    // their cost doubling.
+    let u64_exact_query = json!({"u64_val": UPPER64 + 50_000});
+    bench_filter(&mut rows, &bytes, "u64 exact (2^63+50_000)", 1_000, |b| {
+        AllTypes::filter_bytes(b, u64_exact_query.clone(), &[]).unwrap().len()
+    });
+    bench_filter(&mut rows, &bytes, "u64 range (2^63..=2^63+50_999)", 51_000, |b| {
+        AllTypes::filter_bytes(b, json!({"u64_val": {"start": UPPER64, "end": UPPER64 + 50_999}}), &[]).unwrap().len()
+    });
+    let u64_inclusion_values: Vec<_> =
+        (100_000..100_100).map(|i| json!(UPPER64 + i)).chain(std::iter::once(json!(UPPER64 + 50_000))).collect();
+    let u64_inclusion_query = json!({"u64_val": u64_inclusion_values});
+    bench_filter(&mut rows, &bytes, "u64 inclusion (100 values, 1 match)", 1_000, |b| {
+        AllTypes::filter_bytes(b, u64_inclusion_query.clone(), &[]).unwrap().len()
+    });
+    bench_filter(&mut rows, &bytes, "u64 negative exact (no match)", 0, |b| {
+        AllTypes::filter_bytes(b, json!({"u64_val": -5}), &[]).unwrap().len()
+    });
+    bench_filter(&mut rows, &bytes, "u64 negative range (no match)", 0, |b| {
+        AllTypes::filter_bytes(b, json!({"u64_val": {"start": -10, "end": -1}}), &[]).unwrap().len()
     });
 
     bench_filter(&mut rows, &bytes, "f64 exact (float64_val == 50.0)", 1_000, |b| {
@@ -287,6 +316,7 @@ fn generate_data(n: usize) -> Vec<AllTypes> {
                 int8_val: bucket as i8,
                 int32_val: bucket as i32,
                 u8_val: bucket as u8,
+                u64_val: UPPER64 + (bucket as u64) * 1000,
                 float32_val: bucket as f32,
                 float64_val: bucket as f64,
                 f16_val: half::f16::from_f64(bucket as f64),
@@ -328,6 +358,9 @@ struct AllTypes {
     int8_val: i8,
     int32_val: i32,
     u8_val: u8,
+    /// Every value sits above i64::MAX (hash-shaped), so the column is only
+    /// filterable through the unsigned filter domain.
+    u64_val: u64,
     float32_val: f32,
     float64_val: f64,
     f16_val: half::f16,

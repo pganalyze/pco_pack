@@ -122,31 +122,22 @@ fn index_filter_match(fi: &FieldInfo) -> TokenStream2 {
         }
     } else {
         let ty = &fi.ty;
-        // Skipping the cast when the column is already i64 keeps the generated
-        // code free of identity casts while smaller columns still promote.
-        let ty_is_i64 = matches!(&fi.ty, syn::Type::Path(tp) if tp.path.is_ident("i64"));
-        let eq_cmp = if ty_is_i64 {
-            quote! { reader.#ident != *v }
-        } else {
-            quote! { reader.#ident != (*v as #ty) }
-        };
-        let range_val = if ty_is_i64 {
-            quote! { reader.#ident }
-        } else {
-            quote! { reader.#ident as i64 }
-        };
+        // Index scalars defer to the leaf's own filter_match so every width
+        // follows one domain rule, including u64's unsigned variants and the
+        // i64-domain rule that an out-of-domain target matches nothing.
         quote! {
             match filter {
-                pco_pack::Filter::I64(v) => {
-                    (#eq_cmp).then(|| matches.fill(false));
-                }
-                pco_pack::Filter::Range(range) => {
-                    let val = #range_val;
-                    (!(*range.start() <= val && val <= *range.end())).then(|| matches.fill(false));
-                }
-                pco_pack::Filter::InclusionI64(values) => {
-                    (!values.contains(&(#range_val)))
-                        .then(|| matches.fill(false));
+                pco_pack::Filter::I64(_)
+                | pco_pack::Filter::U64(_)
+                | pco_pack::Filter::Range(_)
+                | pco_pack::Filter::RangeU64(_)
+                | pco_pack::Filter::InclusionI64(_)
+                | pco_pack::Filter::InclusionU64(_)
+                | pco_pack::Filter::FloatRange(_)
+                | pco_pack::Filter::InclusionF64(_) => {
+                    if !<#ty as pco_pack::PcoFilter>::filter_match(&reader.#ident, filter) {
+                        matches.fill(false);
+                    }
                 }
                 _ => unreachable!("unexpected filter type {:?} for field {}", filter, stringify!(#ident)),
             }
