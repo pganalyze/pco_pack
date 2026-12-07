@@ -144,6 +144,8 @@ const _: () = {
                 let key = (rec.device_id,);
                 groups.entry(key).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (key, indices) in groups {
                 let mut col_temperature: Vec<i64> = Vec::new();
@@ -227,6 +229,8 @@ const _: () = {
                 let key = (rec.device_id,);
                 groups.entry(key).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut records: Vec<Chunk> = Vec::with_capacity(groups.len());
             for (key, indices) in groups {
                 let mut col_temperature: Vec<i64> = Vec::new();
@@ -568,6 +572,8 @@ const _: () = {
                 let key = (rec.device_id,);
                 groups.entry(key).or_default().push(i);
             }
+            let mut groups: Vec<_> = groups.into_iter().collect();
+            groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
             let mut result: Vec<Chunk> = Vec::new();
             for (key, indices) in groups {
                 for group_indices in indices.chunks(DeviceTelemetry::CHUNK_SIZE) {

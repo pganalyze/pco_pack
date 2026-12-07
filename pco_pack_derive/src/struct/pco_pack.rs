@@ -197,6 +197,12 @@ pub fn generate(sg: &StructGen) -> proc_macro2::TokenStream {
             fn write(data: Vec<Self>) -> pco_pack::anyhow::Result<Vec<Self::Chunk>> {
                 let mut groups: pco_pack::ahash::HashMap<#group_key_type, Vec<usize>> = Default::default();
                 #group_enum_loop
+                // HashMap iteration order varies per process, which would scatter
+                // chunks across the payload differently on every run. Sorting by the
+                // grouping key fixes chunk order at the source; readers never relied
+                // on the previous order.
+                let mut groups: Vec<_> = groups.into_iter().collect();
+                groups.sort_by(|a, b| Ord::cmp(&a.0, &b.0));
                 let mut result: Vec<Chunk> = Vec::new();
                 #write_body
                 Ok(result)
