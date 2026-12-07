@@ -21,6 +21,30 @@ impl<T> Default for FloatReader<T> {
     }
 }
 
+/// Decode a legacy pco_store `float_round` column: a bare pco stream of
+/// i64s scaled by `10^decimals`, with the rounding known only to the
+/// caller. Callers gate on a headerless body at the blob front, a shape
+/// modern writers never emit. `Ok(None)` means "not legacy": the caller's
+/// coercion path handles the body instead.
+fn legacy_scaled_reader<T>(src: &mut Cursor<&[u8]>, float_round: u32) -> anyhow::Result<Option<FloatReader<T>>> {
+    let buf = *src.get_ref();
+    let pos = src.position() as usize;
+    anyhow::ensure!(
+        float_round <= float_round::MAX_FLOAT_ROUND_PRECISION,
+        "corrupt float_round decimals {float_round}"
+    );
+    if buf.get(pos) != Some(&bounds::PCO_STREAM_MAGIC) {
+        return Ok(None);
+    }
+    // The legacy codegen compressed Vec<i64> and pco headers record the
+    // input's logical type, so a legacy stream always declares I64.
+    if pco_util::peek_number_type(buf, pos) != Some(pco::data_types::NumberType::I64) {
+        return Ok(None);
+    }
+    let values = pco_util::decompress::<i64>(src)?;
+    Ok(Some(FloatReader::Rounded { decimals: float_round as u8, values: values.into() }))
+}
+
 impl PcoSerde for half::f16 {
     type Writer = NumberWriter<half::f16>;
     type Reader = FloatReader<half::f16>;
@@ -72,7 +96,7 @@ impl PcoSerde for half::f16 {
         }
     }
 
-    fn read(src: &mut Cursor<&[u8]>, _float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Self::Reader> {
+    fn read(src: &mut Cursor<&[u8]>, float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Self::Reader> {
         let buf = *src.get_ref();
         let mut pos = src.position() as usize;
         if pos >= buf.len() {
@@ -97,6 +121,12 @@ impl PcoSerde for half::f16 {
             src.set_position((pos + 2) as u64);
             let i64_vals = pco_util::decompress::<i64>(src)?;
             return Ok(FloatReader::Rounded { decimals, values: i64_vals.into() });
+        }
+        if float_round > 0
+            && pos == 0
+            && let Some(reader) = legacy_scaled_reader::<half::f16>(src, float_round)?
+        {
+            return Ok(reader);
         }
         let vals = pco_util::decompress_as::<half::f16>(src)?;
         Ok(FloatReader::Raw { values: vals.into() })
@@ -311,7 +341,7 @@ impl PcoSerde for f32 {
         }
     }
 
-    fn read(src: &mut Cursor<&[u8]>, _float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Self::Reader> {
+    fn read(src: &mut Cursor<&[u8]>, float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Self::Reader> {
         let buf = *src.get_ref();
         let mut pos = src.position() as usize;
         if pos >= buf.len() {
@@ -331,6 +361,12 @@ impl PcoSerde for f32 {
             src.set_position((pos + 2) as u64);
             let i64_vals = pco_util::decompress::<i64>(src)?;
             return Ok(FloatReader::Rounded { decimals, values: i64_vals.into() });
+        }
+        if float_round > 0
+            && pos == 0
+            && let Some(reader) = legacy_scaled_reader::<f32>(src, float_round)?
+        {
+            return Ok(reader);
         }
         let vals = pco_util::decompress_as::<f32>(src)?;
         Ok(FloatReader::Raw { values: vals.into() })
@@ -541,7 +577,7 @@ impl PcoSerde for f64 {
         }
     }
 
-    fn read(src: &mut Cursor<&[u8]>, _float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Self::Reader> {
+    fn read(src: &mut Cursor<&[u8]>, float_round: u32, _time_round: chrono::Duration) -> anyhow::Result<Self::Reader> {
         let buf = *src.get_ref();
         let mut pos = src.position() as usize;
         if pos >= buf.len() {
@@ -561,6 +597,12 @@ impl PcoSerde for f64 {
             src.set_position((pos + 2) as u64);
             let i64_vals = pco_util::decompress::<i64>(src)?;
             return Ok(FloatReader::Rounded { decimals, values: i64_vals.into() });
+        }
+        if float_round > 0
+            && pos == 0
+            && let Some(reader) = legacy_scaled_reader::<f64>(src, float_round)?
+        {
+            return Ok(reader);
         }
         let vals = pco_util::decompress_as::<f64>(src)?;
         Ok(FloatReader::Raw { values: vals.into() })
