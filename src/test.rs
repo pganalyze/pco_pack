@@ -48,6 +48,7 @@ mod timeline_merge;
 mod tuple;
 mod type_desc;
 mod typed_filter;
+mod u64_filter;
 mod uuid;
 mod vec_fallback;
 mod vec_number;

@@ -43,7 +43,7 @@ pub use pco_pack_derive::PcoPack;
 pub use pco_pack_derive::fold;
 pub use timeline::{Resolution, Timeline};
 pub use type_desc::{TypeDesc, TypeField, TypeVariant};
-pub use typed_filter::{BoolFilter, F64Filter, I64Filter, StringFilter, TimeFilter, UuidFilter};
+pub use typed_filter::{BoolFilter, F64Filter, I64Filter, StringFilter, TimeFilter, U64Filter, UuidFilter};
 
 // Re-exports for the derive macro, which generates code referencing these via `pco_pack::...`.
 pub use ahash;
@@ -480,6 +480,9 @@ pub struct ResolvedFilter {
 #[derive(Clone, Debug)]
 pub enum Filter {
     I64(i64),
+    /// Unsigned 64-bit equality. Exists because `Filter::I64` cannot name a
+    /// u64 value above `i64::MAX`; only u64 columns accept this variant.
+    U64(u64),
     F64(f64),
     String(String),
     Uuid(::uuid::Uuid),
@@ -487,8 +490,10 @@ pub enum Filter {
     Json(serde_json::Value),
     Bytes(Vec<u8>),
     Range(RangeInclusive<i64>),
+    RangeU64(RangeInclusive<u64>),
     FloatRange(RangeInclusive<f64>),
     InclusionI64(ahash::HashSet<i64>),
+    InclusionU64(ahash::HashSet<u64>),
     InclusionF64(Vec<f64>),
     InclusionString(ahash::HashSet<String>),
     InclusionUuid(ahash::HashSet<::uuid::Uuid>),
@@ -502,12 +507,19 @@ impl Filter {
             Filter::Range(r) if r.start() == r.end() => {
                 *self = Filter::I64(*r.start());
             }
+            Filter::RangeU64(r) if r.start() == r.end() => {
+                *self = Filter::U64(*r.start());
+            }
             Filter::FloatRange(r) if r.start() == r.end() => {
                 *self = Filter::F64(*r.start());
             }
             Filter::InclusionI64(v) if v.len() == 1 => {
                 let x = *v.iter().next().unwrap();
                 *self = Filter::I64(x);
+            }
+            Filter::InclusionU64(v) if v.len() == 1 => {
+                let x = *v.iter().next().unwrap();
+                *self = Filter::U64(x);
             }
             Filter::InclusionF64(v) if v.len() == 1 => {
                 let x = v.remove(0);

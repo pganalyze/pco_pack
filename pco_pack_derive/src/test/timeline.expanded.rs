@@ -556,17 +556,20 @@ const _: () = {
         ) -> pco_pack::anyhow::Result<()> {
             if field == 0usize {
                 match filter {
-                    pco_pack::Filter::I64(v) => {
-                        (reader.database_id != *v).then(|| matches.fill(false));
-                    }
-                    pco_pack::Filter::Range(range) => {
-                        let val = reader.database_id;
-                        (!(*range.start() <= val && val <= *range.end()))
-                            .then(|| matches.fill(false));
-                    }
-                    pco_pack::Filter::InclusionI64(values) => {
-                        (!values.contains(&(reader.database_id)))
-                            .then(|| matches.fill(false));
+                    pco_pack::Filter::I64(_)
+                    | pco_pack::Filter::U64(_)
+                    | pco_pack::Filter::Range(_)
+                    | pco_pack::Filter::RangeU64(_)
+                    | pco_pack::Filter::InclusionI64(_)
+                    | pco_pack::Filter::InclusionU64(_)
+                    | pco_pack::Filter::FloatRange(_)
+                    | pco_pack::Filter::InclusionF64(_) => {
+                        if !<i64 as pco_pack::PcoFilter>::filter_match(
+                            &reader.database_id,
+                            filter,
+                        ) {
+                            matches.fill(false);
+                        }
                     }
                     _ => {
                         unreachable!(
@@ -614,17 +617,20 @@ const _: () = {
                         return Ok(());
                     }
                     match filter {
-                        pco_pack::Filter::I64(v) => {
-                            (reader.database_id != *v).then(|| matches.fill(false));
-                        }
-                        pco_pack::Filter::Range(range) => {
-                            let val = reader.database_id;
-                            (!(*range.start() <= val && val <= *range.end()))
-                                .then(|| matches.fill(false));
-                        }
-                        pco_pack::Filter::InclusionI64(values) => {
-                            (!values.contains(&(reader.database_id)))
-                                .then(|| matches.fill(false));
+                        pco_pack::Filter::I64(_)
+                        | pco_pack::Filter::U64(_)
+                        | pco_pack::Filter::Range(_)
+                        | pco_pack::Filter::RangeU64(_)
+                        | pco_pack::Filter::InclusionI64(_)
+                        | pco_pack::Filter::InclusionU64(_)
+                        | pco_pack::Filter::FloatRange(_)
+                        | pco_pack::Filter::InclusionF64(_) => {
+                            if !<i64 as pco_pack::PcoFilter>::filter_match(
+                                &reader.database_id,
+                                filter,
+                            ) {
+                                matches.fill(false);
+                            }
                         }
                         _ => {
                             unreachable!(
