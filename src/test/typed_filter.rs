@@ -1,6 +1,7 @@
 use crate as pco_pack;
 use crate::{BoolFilter, F64Filter, I64Filter, PcoFilter, PcoPack, StringFilter, TimeFilter, UuidFilter};
 use chrono::{DateTime, Duration, Utc};
+use std::assert_matches;
 
 #[derive(Clone, PcoPack, Debug, PartialEq)]
 #[pco_pack(index = [device_id], timestamp = collected_at)]
@@ -284,7 +285,7 @@ fn timestamp_only_filter_new() {
     let now = Utc::now();
     let filter = EventFilter::new((now - Duration::hours(1))..=now);
 
-    assert!(matches!(&filter.ts, Some(TimeFilter::Range { .. })));
+    assert_matches!(&filter.ts, Some(TimeFilter::Range { .. }));
 }
 
 #[test]

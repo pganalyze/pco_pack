@@ -133,6 +133,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for Task {
         type Writer = Writer;
         type Reader = Reader;
@@ -468,6 +469,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for Task {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -598,6 +600,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for Task {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -1323,6 +1326,7 @@ const _: () = {
         #[serde(default)]
         pub variant_1: pco_pack::serde_bytes::ByteBuf,
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for State {
         type Writer = Writer;
         type Reader = Reader;
@@ -1484,6 +1488,7 @@ const _: () = {
         <std::io::Cursor<&[u8]>>::set_position(src, end as u64);
         Ok(block)
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for State {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -1630,6 +1635,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for State {
         type Reader = <Self as pco_pack::PcoSerde>::Reader;
         type Chunk = Chunk;

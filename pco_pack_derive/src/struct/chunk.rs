@@ -204,16 +204,22 @@ pub fn generate(sg: &StructGen) -> TokenStream2 {
     // typed temp with one `gather_into` call over the FilterMask, then assemble
     // rows in a single sweep moving values out of the temps. The per-row
     // per-column `pop_inner` dispatch disappears from the hot path. Index fields
-    // are constant within a chunk and clone straight from the reader; the
-    // qualified call form keeps clippy's clone_on_copy quiet for Copy index
-    // types while still compiling for owned ones.
+    // are constant within a chunk and read straight from the reader: copy-scalar
+    // fields move by value, the rest clone through the qualified path. The split
+    // matters twice over - it avoids a needless clone, and it keeps
+    // clippy's clone_on_copy off the emitted code (clippy treats the copied
+    // ident's user-code span as hand-written even inside the expansion).
     let payload = sg.all_payload();
     let index_asgns: Vec<TokenStream2> = sg
         .index_fields()
         .iter()
         .map(|fi| {
             let ident = &fi.ident;
-            quote! { #ident: ::core::clone::Clone::clone(&reader.#ident), }
+            if is_copy_scalar(&fi.ty) {
+                quote! { #ident: reader.#ident, }
+            } else {
+                quote! { #ident: ::core::clone::Clone::clone(&reader.#ident), }
+            }
         })
         .collect();
     let span = Span::call_site();

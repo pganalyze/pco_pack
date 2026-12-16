@@ -163,6 +163,7 @@ pub fn generate(sg: &StructGen) -> proc_macro2::TokenStream {
     };
 
     let pco_serde = quote! {
+        #[automatically_derived]
         impl pco_pack::PcoSerde for #name {
             type Writer = Writer;
             type Reader = Reader;
@@ -214,6 +215,7 @@ pub fn generate(sg: &StructGen) -> proc_macro2::TokenStream {
     };
 
     let pco_filter = quote! {
+        #[automatically_derived]
         impl pco_pack::PcoFilter for #name {
             fn filter_bulk(reader: &mut Self::Reader, field: usize, filter: &pco_pack::Filter, matches: &mut pco_pack::FilterMask) -> pco_pack::anyhow::Result<()> {
                 #(#eval_filters)*

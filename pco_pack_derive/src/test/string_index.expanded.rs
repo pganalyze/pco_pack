@@ -119,6 +119,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for StringIndex {
         type Writer = Writer;
         type Reader = Reader;
@@ -321,6 +322,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for StringIndex {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -454,6 +456,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for StringIndex {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -987,6 +990,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for SmolStrIndex {
         type Writer = Writer;
         type Reader = Reader;
@@ -1189,6 +1193,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for SmolStrIndex {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -1322,6 +1327,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for SmolStrIndex {
         type Reader = Reader;
         type Chunk = Chunk;

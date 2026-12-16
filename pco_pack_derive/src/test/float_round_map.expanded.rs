@@ -112,6 +112,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for MetricRecord {
         type Writer = Writer;
         type Reader = Reader;
@@ -366,6 +367,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for MetricRecord {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -462,6 +464,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for MetricRecord {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -1075,6 +1078,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for MapTupleRecord {
         type Writer = Writer;
         type Reader = Reader;
@@ -1335,6 +1339,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for MapTupleRecord {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -1431,6 +1436,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for MapTupleRecord {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -2054,6 +2060,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for OptionMapTupleRecord {
         type Writer = Writer;
         type Reader = Reader;
@@ -2309,6 +2316,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for OptionMapTupleRecord {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -2404,6 +2412,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for OptionMapTupleRecord {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -3025,6 +3034,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for VecMapTupleRecord {
         type Writer = Writer;
         type Reader = Reader;
@@ -3279,6 +3289,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for VecMapTupleRecord {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -3374,6 +3385,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for VecMapTupleRecord {
         type Reader = Reader;
         type Chunk = Chunk;

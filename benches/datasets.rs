@@ -1,3 +1,7 @@
+// The #[columnar(...)] attribute-macro expansion rebuilds rows with
+// field-ident spans that clippy reads as redundant initializers; the
+// generated items attach beside the struct, so the allow lives at crate root.
+#![allow(clippy::redundant_field_names)]
 include!("bench_common.rs");
 
 mod datasets {

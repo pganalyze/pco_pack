@@ -213,6 +213,7 @@ fn expand_single(ty: Ident, closure: ExprClosure) -> syn::Result<TokenStream2> {
             #[doc(hidden)]
             struct #sel<__PcoF>(__PcoF);
 
+            #[automatically_derived]
             impl<__PcoF, __PcoO> pco_pack::Consumer<#ty> for #sel<__PcoF>
             where
                 __PcoF: FnMut(#(#arg_tys,)*) -> __PcoO,
@@ -405,6 +406,7 @@ fn expand_variant(
             #[doc(hidden)]
             struct #sel<__PcoF>(__PcoF);
 
+            #[automatically_derived]
             impl<__PcoF, __PcoO> pco_pack::Consumer<#ty> for #sel<__PcoF>
             where
                 __PcoF: FnMut(#(#arg_tys,)*) -> __PcoO,
@@ -448,6 +450,7 @@ fn expand_unit_variant(ty: Ident, mut closure: ExprClosure, variant: Ident) -> s
             #[doc(hidden)]
             struct #sel<__PcoF>(__PcoF);
 
+            #[automatically_derived]
             impl<__PcoF, __PcoO> pco_pack::Consumer<#ty> for #sel<__PcoF>
             where
                 __PcoF: FnMut() -> __PcoO,
@@ -583,6 +586,7 @@ fn expand_multi(ty: Ident, closures: Vec<ExprClosure>) -> syn::Result<TokenStrea
             #[doc(hidden)]
             struct #sel<#(#generic_fns),*>(#(#generic_fns),*);
 
+            #[automatically_derived]
             impl<#(#generic_fns,)* #(#generic_outs,)*> pco_pack::Consumer<#ty> for #sel<#(#generic_fns),*>
             where
                 #(#where_clauses,)*

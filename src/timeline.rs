@@ -229,7 +229,7 @@ impl Timeline {
 
     /// True when ranges are sorted and pairwise disjoint (adjacent touches are fine).
     fn is_clean(ranges: &[(i64, i64)]) -> bool {
-        ranges.windows(2).all(|w| w[0].1 < w[1].0)
+        ranges.array_windows().all(|[prev, next]| prev.1 < next.0)
     }
 
     /// Sort bounds and coalesce overlaps and adjacencies into a canonical Vec.

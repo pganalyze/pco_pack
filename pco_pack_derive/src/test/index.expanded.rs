@@ -130,6 +130,7 @@ const _: () = {
             Ok(pco_pack::serde_json::from_value(value)?)
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoSerde for DeviceTelemetry {
         type Writer = Writer;
         type Reader = Reader;
@@ -380,6 +381,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoFilter for DeviceTelemetry {
         fn filter_bulk(
             reader: &mut Self::Reader,
@@ -544,6 +546,7 @@ const _: () = {
             }
         }
     }
+    #[automatically_derived]
     impl pco_pack::PcoPack for DeviceTelemetry {
         type Reader = Reader;
         type Chunk = Chunk;
@@ -843,7 +846,7 @@ const _: () = {
             for _ in 0..count {
                 results
                     .push(DeviceTelemetry {
-                        device_id: ::core::clone::Clone::clone(&reader.device_id),
+                        device_id: reader.device_id,
                         temperature: iter_temperature.next().unwrap_or_default(),
                         humidity: iter_humidity.next().unwrap_or_default(),
                     });
@@ -929,7 +932,7 @@ const _: () = {
             for _ in 0..count {
                 results
                     .push(DeviceTelemetry {
-                        device_id: ::core::clone::Clone::clone(&reader.device_id),
+                        device_id: reader.device_id,
                         temperature: iter_temperature.next().unwrap_or_default(),
                         humidity: iter_humidity.next().unwrap_or_default(),
                     });
@@ -1057,6 +1060,7 @@ pub fn fold_example() -> impl pco_pack::Consumer<DeviceTelemetry> {
     {
         #[doc(hidden)]
         struct PcoFold0<__PcoF>(__PcoF);
+        #[automatically_derived]
         impl<__PcoF, __PcoO> pco_pack::Consumer<DeviceTelemetry> for PcoFold0<__PcoF>
         where
             __PcoF: FnMut(i64, i64) -> __PcoO,
