@@ -11,16 +11,22 @@
 //! still require the byte after the prefix to be one of the body magics, so
 //! foreign or corrupt prefixes fail closed.
 //!
-//! Layout: `[BOUNDS_MAGIC][kind][exact][min i64 LE][max i64 LE][decimals]`.
+//! Layout: `[BOUNDS_MAGIC][kind][flags][min i64 LE][max i64 LE][decimals]`.
 //! The prefix length is identical for every type because schema evolution
 //! reads a blob written by one type's `write` through another type's `read`;
 //! readers strip without knowing the writer. `kind` records the writer so
 //! bounds are only ever consulted in the domain they were folded from.
-//! `exact` is 1 when min/max bound every stored value in the i64 domain; 0
-//! marks bounds that may not be trusted (for example a u64 value crossing
-//! `i64::MAX`, where the i64 projection filters use stops being contiguous).
+//! Flags bit 0 (`exact`) is set when min/max bound every stored value in the
+//! i64 domain; clear marks bounds that may not be trusted (for example a u64
+//! value crossing `i64::MAX`, where the i64 projection filters use stops
+//! being contiguous). Flags bit 1 (`has_nan`) is set by float writers whose
+//! fold saw a NaN; integer kinds never set it. Floats drop NaN from the
+//! fold, so a mixed column's max bounds only its finite values: IEEE users
+//! may skip from min/max regardless (NaN fails every comparison), but
+//! consumers that order NaN above all numbers (Postgres float ordering)
+//! must keep chunks that flag `has_nan` for `>` and `>=` predicates.
 //! Floats store their decoded f64 min/max and the blob's float_round
-//! `decimals` (0 when uncompressed); their `exact` is always 1 since the
+//! `decimals` (0 when uncompressed); their exact bit is always set since the
 //! decoded domain is contiguous.
 //!
 //! Option and Vec blobs hoist the inner column's header to the blob front,
@@ -41,13 +47,12 @@ pub(crate) const BOUNDS_PREFIX_LEN: usize = 20;
 /// First byte of pco standalone streams (the `MAGIC_HEADER` "pco!").
 pub(crate) const PCO_STREAM_MAGIC: u8 = 0x70;
 
-/// True when a prefix is followed by a body its writer actually emits: the
-/// float_round magic for rounded blobs, or the pco stream magic for raw and
-/// integer bodies.
-#[inline]
-fn has_body_framing(compressed: &[u8]) -> bool {
-    matches!(compressed.get(BOUNDS_PREFIX_LEN), Some(&crate::float_round::FLOAT_ROUND_MAGIC) | Some(&PCO_STREAM_MAGIC))
-}
+/// Flags byte: min/max bound every stored value in the writer's domain.
+pub(crate) const EXACT_FLAG: u8 = 0b01;
+
+/// Flags byte: the float fold saw a NaN. Only float writers set it, and the
+/// fold never bounds NaN values, so it documents what min/max does not say.
+pub(crate) const HAS_NAN_FLAG: u8 = 0b10;
 
 /// Header for wrapper columns (Option, Vec) whose inner type carries no
 /// bounds of its own. Kind 0xFF decodes to `None` and `exact` is 0, so no
@@ -87,7 +92,7 @@ pub(crate) fn split_header<T: crate::PcoSerde>(inner: Vec<u8>) -> ([u8; BOUNDS_P
 /// before comparing, and the bounds check must apply the same cast.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub(crate) enum BoundsKind {
+pub enum BoundsKind {
     I8 = 0,
     I16 = 1,
     I32 = 2,
@@ -99,6 +104,142 @@ pub(crate) enum BoundsKind {
     F64 = 8,
     F32 = 9,
     F16 = 10,
+}
+
+impl BoundsKind {
+    /// Lowercase name of the stored domain, matching the spelling readers use
+    /// in error messages and column descriptions.
+    pub const fn name(self) -> &'static str {
+        match self {
+            BoundsKind::I8 => "i8",
+            BoundsKind::I16 => "i16",
+            BoundsKind::I32 => "i32",
+            BoundsKind::I64 => "i64",
+            BoundsKind::U8 => "u8",
+            BoundsKind::U16 => "u16",
+            BoundsKind::U32 => "u32",
+            BoundsKind::U64 => "u64",
+            BoundsKind::F64 => "f64",
+            BoundsKind::F32 => "f32",
+            BoundsKind::F16 => "f16",
+        }
+    }
+
+    pub const fn is_float(self) -> bool {
+        matches!(self, BoundsKind::F64 | BoundsKind::F32 | BoundsKind::F16)
+    }
+}
+
+/// A column blob's decoded bounds prefix, as reported by [`column_bounds`].
+/// The values mirror exactly what `PcoSerde::metadata_excludes` trusts: a
+/// prefix a reader would decline to skip from is not reported.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ColumnBounds {
+    kind: BoundsKind,
+    exact: bool,
+    has_nan: bool,
+    min: i64,
+    max: i64,
+    decimals: u8,
+}
+
+impl ColumnBounds {
+    /// The writer's value domain.
+    pub fn kind(&self) -> BoundsKind {
+        self.kind
+    }
+
+    /// Whether min/max bound every stored value in `kind`'s domain. Clear
+    /// only for u64 columns crossing `i64::MAX`.
+    pub fn exact(&self) -> bool {
+        self.exact
+    }
+
+    /// Float kinds only: the fold dropped a NaN from the range, so min/max
+    /// bound the column's finite values and say nothing about NaN rows.
+    /// Consumers with IEEE ordering may skip from min/max regardless; Postgres
+    /// float ordering places NaN above every number and must not skip `>` /
+    /// `>=` predicates on chunks that set this flag.
+    pub fn has_nan(&self) -> bool {
+        self.has_nan
+    }
+
+    /// The stored blob's float rounding precision, 0 for unrounded and
+    /// integer columns. Nonzero pairs with a `FLOAT_ROUND_MAGIC` body.
+    pub fn decimals(&self) -> u8 {
+        self.decimals
+    }
+
+    /// Raw little-endian i64 fields of the prefix. Float kinds store f64 bit
+    /// patterns here; an empty column (no values, or only NaNs) writes an
+    /// inverted sentinel with min > max, and no reader skips from it.
+    pub fn raw_min(&self) -> i64 {
+        self.min
+    }
+
+    pub fn raw_max(&self) -> i64 {
+        self.max
+    }
+
+    /// The folded minimum in the writer's decoded domain, for float kinds.
+    pub fn min_f64(&self) -> Option<f64> {
+        self.kind.is_float().then(|| f64::from_bits(self.min as u64))
+    }
+
+    pub fn max_f64(&self) -> Option<f64> {
+        self.kind.is_float().then(|| f64::from_bits(self.max as u64))
+    }
+
+    /// The folded minimum in the writer's domain, for integer kinds.
+    pub fn min_i64(&self) -> Option<i64> {
+        (!self.kind.is_float()).then_some(self.min)
+    }
+
+    pub fn max_i64(&self) -> Option<i64> {
+        (!self.kind.is_float()).then_some(self.max)
+    }
+}
+
+/// Describe the bounds prefix fronting a column blob, or `None` when the
+/// blob has no prefix a reader would trust: missing or foreign magic, an
+/// unknown kind (a wrapper header over a bounds-less inner column), unknown
+/// flags bits, a has_nan bit on an integer kind, out-of-range decimals, a
+/// decimals/marker mismatch, or a body magic the writer never pairs with the
+/// prefix. The validation mirrors the internal bounds-based skip checks, so
+/// this reports exactly the skip metadata the crate itself will use.
+pub fn column_bounds(buf: &[u8]) -> Option<ColumnBounds> {
+    if buf.len() < BOUNDS_PREFIX_LEN || buf[0] != BOUNDS_MAGIC {
+        return None;
+    }
+    let kind = BoundsKind::from_byte(buf[1])?;
+    let flags = buf[2];
+    if flags & !(EXACT_FLAG | HAS_NAN_FLAG) != 0 || (!kind.is_float() && flags & HAS_NAN_FLAG != 0) {
+        return None;
+    }
+    let decimals = buf[19];
+    let body = *buf.get(BOUNDS_PREFIX_LEN)?;
+    if kind.is_float() {
+        if decimals as u32 > crate::float_round::MAX_FLOAT_ROUND_PRECISION {
+            return None;
+        }
+        // Writers pair the float_round magic with nonzero decimals and the
+        // pco stream magic with zero; a prefix that mixes the two was not
+        // one we wrote.
+        let rounded = body == crate::float_round::FLOAT_ROUND_MAGIC;
+        if rounded != (decimals != 0) || !matches!(body, crate::float_round::FLOAT_ROUND_MAGIC | PCO_STREAM_MAGIC) {
+            return None;
+        }
+    } else if decimals != 0 || body != PCO_STREAM_MAGIC {
+        return None;
+    }
+    Some(ColumnBounds {
+        kind,
+        exact: flags & EXACT_FLAG != 0,
+        has_nan: flags & HAS_NAN_FLAG != 0,
+        min: i64::from_le_bytes(buf[3..11].try_into().unwrap()),
+        max: i64::from_le_bytes(buf[11..19].try_into().unwrap()),
+        decimals,
+    })
 }
 
 /// Advance `pos` past a bounds prefix when present.
@@ -121,12 +262,14 @@ pub(crate) fn push_bounds(out: &mut Vec<u8>, kind: BoundsKind, exact: bool, min:
     out.push(decimals);
 }
 
-/// Float bounds carry f64 bit patterns in the same 8-byte fields.
+/// Float bounds carry f64 bit patterns in the same 8-byte fields. `has_nan`
+/// records that the fold dropped NaN values from the range; see the
+/// `HAS_NAN_FLAG` doc.
 #[inline]
-pub(crate) fn push_float_bounds(out: &mut Vec<u8>, kind: BoundsKind, min: f64, max: f64, decimals: u8) {
+pub(crate) fn push_float_bounds(out: &mut Vec<u8>, kind: BoundsKind, min: f64, max: f64, decimals: u8, has_nan: bool) {
     out.push(BOUNDS_MAGIC);
     out.push(kind as u8);
-    out.push(1);
+    out.push(EXACT_FLAG | if has_nan { HAS_NAN_FLAG } else { 0 });
     out.extend_from_slice(&min.to_le_bytes());
     out.extend_from_slice(&max.to_le_bytes());
     out.push(decimals);
@@ -143,17 +286,14 @@ pub(crate) fn push_float_bounds(out: &mut Vec<u8>, kind: BoundsKind, min: f64, m
 pub(crate) fn int_bounds_excludes<T: CoercibleNumber + RangeCoercibleNumber>(
     compressed: &[u8], filter: &Filter, kind: BoundsKind,
 ) -> bool {
-    if compressed.len() < BOUNDS_PREFIX_LEN
-        || compressed[0] != BOUNDS_MAGIC
-        || !has_body_framing(compressed)
-        || BoundsKind::from_byte(compressed[1]) != Some(kind)
-        || compressed[2] != 1
-        || compressed[19] != 0
-    {
+    let Some(bounds) = column_bounds(compressed) else {
+        return false;
+    };
+    if bounds.kind != kind || !bounds.exact {
         return false;
     }
-    let min = i64::from_le_bytes(compressed[3..11].try_into().unwrap());
-    let max = i64::from_le_bytes(compressed[11..19].try_into().unwrap());
+    let min = bounds.raw_min();
+    let max = bounds.raw_max();
     if min > max {
         return false;
     }
@@ -234,31 +374,18 @@ pub(crate) fn float_bounds_excludes(compressed: &[u8], filter: &Filter, kind: Bo
 
 #[inline]
 fn parse_float_bounds(buf: &[u8], kind: BoundsKind) -> Option<(bool, f64, f64, u8)> {
-    if buf.len() < BOUNDS_PREFIX_LEN
-        || buf[0] != BOUNDS_MAGIC
-        || !has_body_framing(buf)
-        || BoundsKind::from_byte(buf[1]) != Some(kind)
-    {
-        return None;
-    }
-    // The writer's `float_round` is compile-time capped, so an out-of-range
-    // decimals byte is corruption: the tolerance derived from decimals becomes
-    // meaningless, so answer nothing.
-    let decimals = buf[19];
-    if decimals as u32 > crate::float_round::MAX_FLOAT_ROUND_PRECISION {
-        return None;
-    }
-    // Writers pair the float_round body magic with rounded decimals and the
-    // pco stream magic with zero; a prefix that mixes the two is not one we
-    // wrote.
-    let rounded = buf[BOUNDS_PREFIX_LEN] == crate::float_round::FLOAT_ROUND_MAGIC;
-    if rounded != (decimals != 0) {
-        return None;
-    }
-    let exact = buf[2] == 1;
-    let min = f64::from_le_bytes(buf[3..11].try_into().unwrap());
-    let max = f64::from_le_bytes(buf[11..19].try_into().unwrap());
-    Some((exact, min, max, decimals))
+    let bounds = column_bounds(buf)?;
+    // column_bounds already applied the shared prefix validation (magic, kind,
+    // flags, decimals/body pairing); the expected kind must still match, so a
+    // blob folded in another domain never answers here.
+    (bounds.kind == kind).then(|| {
+        (
+            bounds.exact,
+            f64::from_bits(bounds.raw_min() as u64),
+            f64::from_bits(bounds.raw_max() as u64),
+            bounds.decimals,
+        )
+    })
 }
 
 /// A point predicate (equality, or a set of points sharing one tolerance)
@@ -281,19 +408,23 @@ pub(crate) fn fold_int_bounds<T: Ord + Copy>(data: &[T]) -> Option<(T, T)> {
     })
 }
 
-/// Fold a min/max over the f64 view of float values. NaN values never match
-/// any predicate, so they are skipped; a column of only NaN yields `None`,
-/// empty bounds.
-pub(crate) fn fold_float_bounds(data: impl IntoIterator<Item = f64>) -> Option<(f64, f64)> {
-    data.into_iter().fold(None, |acc, v| {
+/// Fold a min/max over the f64 view of float values, reporting whether any
+/// NaN was dropped. NaN values never match any IEEE predicate, so they are
+/// skipped; a column of only NaN yields `None`, empty bounds, with
+/// `has_nan` set.
+pub(crate) fn fold_float_bounds(data: impl IntoIterator<Item = f64>) -> (Option<(f64, f64)>, bool) {
+    let mut has_nan = false;
+    let bounds: Option<(f64, f64)> = data.into_iter().fold(None, |acc, v| {
         if v.is_nan() {
+            has_nan = true;
             return acc;
         }
         match acc {
             Some((min, max)) => Some((min.min(v), max.max(v))),
             None => Some((v, v)),
         }
-    })
+    });
+    (bounds, has_nan)
 }
 
 /// Round `data` to `decimals` places for i64 storage, or `None` when the

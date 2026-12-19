@@ -67,7 +67,7 @@ impl PcoSerde for half::f16 {
                 .unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&rounded, &config)?;
             let mut out = Vec::with_capacity(bounds::BOUNDS_PREFIX_LEN + 2 + body.len());
-            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F16, min, max, float_round as u8);
+            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F16, min, max, float_round as u8, false);
             out.push(float_round::FLOAT_ROUND_MAGIC);
             out.push(float_round as u8);
             out.extend_from_slice(&body);
@@ -90,11 +90,11 @@ impl PcoSerde for half::f16 {
             } else {
                 data
             };
-            let (min, max) = bounds::fold_float_bounds(data.iter().map(|v| v.to_f64()))
-                .unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
+            let (range, has_nan) = bounds::fold_float_bounds(data.iter().map(|v| v.to_f64()));
+            let (min, max) = range.unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&data, &config)?;
             let mut out = Vec::with_capacity(bounds::BOUNDS_PREFIX_LEN + body.len());
-            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F16, min, max, 0);
+            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F16, min, max, 0, has_nan);
             out.extend_from_slice(&body);
             Ok(out)
         }
@@ -316,7 +316,7 @@ impl PcoSerde for f32 {
                 .unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&rounded, &config)?;
             let mut out = Vec::with_capacity(bounds::BOUNDS_PREFIX_LEN + 2 + body.len());
-            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F32, min, max, float_round as u8);
+            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F32, min, max, float_round as u8, false);
             out.push(float_round::FLOAT_ROUND_MAGIC);
             out.push(float_round as u8);
             out.extend_from_slice(&body);
@@ -339,11 +339,11 @@ impl PcoSerde for f32 {
             } else {
                 data
             };
-            let (min, max) =
-                bounds::fold_float_bounds(data.iter().map(|v| *v as f64)).unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
+            let (range, has_nan) = bounds::fold_float_bounds(data.iter().map(|v| *v as f64));
+            let (min, max) = range.unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&data, &config)?;
             let mut out = Vec::with_capacity(bounds::BOUNDS_PREFIX_LEN + body.len());
-            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F32, min, max, 0);
+            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F32, min, max, 0, has_nan);
             out.extend_from_slice(&body);
             Ok(out)
         }
@@ -556,7 +556,7 @@ impl PcoSerde for f64 {
                 .unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&rounded, &config)?;
             let mut out = Vec::with_capacity(bounds::BOUNDS_PREFIX_LEN + 2 + body.len());
-            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F64, min, max, float_round as u8);
+            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F64, min, max, float_round as u8, false);
             out.push(float_round::FLOAT_ROUND_MAGIC);
             out.push(float_round as u8);
             out.extend_from_slice(&body);
@@ -579,11 +579,11 @@ impl PcoSerde for f64 {
             } else {
                 data
             };
-            let (min, max) =
-                bounds::fold_float_bounds(data.iter().copied()).unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
+            let (range, has_nan) = bounds::fold_float_bounds(data.iter().copied());
+            let (min, max) = range.unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
             let body = pco::standalone::simple_compress(&data, &config)?;
             let mut out = Vec::with_capacity(bounds::BOUNDS_PREFIX_LEN + body.len());
-            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F64, min, max, 0);
+            bounds::push_float_bounds(&mut out, bounds::BoundsKind::F64, min, max, 0, has_nan);
             out.extend_from_slice(&body);
             Ok(out)
         }

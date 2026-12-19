@@ -18,6 +18,7 @@ mod datetime;
 mod filter_mask;
 mod float;
 pub mod float_round;
+pub mod format;
 mod json_value;
 pub(crate) mod lazy_msgpack;
 mod lazy_reader;
